@@ -1,0 +1,234 @@
+---
+import CoverArt from '@/components/CoverArt.astro';
+import Icon from '@/components/Icon.astro';
+import type { BlogPost } from '@/lib/posts';
+import { getGroupInfo } from '@/lib/taxonomy';
+import { formatDate } from '@/lib/text';
+import { assetUrl, groupUrl, postUrl } from '@/lib/url';
+
+interface Props {
+  post: BlogPost;
+  size?: 'large' | 'mini';
+  index?: number;
+}
+
+const { post, size = 'mini', index = 1 } = Astro.props;
+const info = getGroupInfo(post.group);
+const href = postUrl(post.id);
+const cover = assetUrl(post.data.cover);
+---
+
+<article class:list={['featured-card', `featured-card--${size}`]} data-tone={info.tone} data-reveal>
+  <a class="featured-card__cover" href={href} tabindex="-1" aria-hidden="true">
+    {cover ? (
+      <img src={cover} alt="" loading="lazy" decoding="async" />
+    ) : (
+      <CoverArt group={post.group} variant={size === 'large' ? 'wide' : 'card'} index={index} />
+    )}
+    {size === 'large' && <span class="featured-card__badge"><Icon name="sparkles" size={14} /> 编辑精选</span>}
+  </a>
+
+  <div class="featured-card__body">
+    <div class="featured-card__meta">
+      <a href={groupUrl(post.group)} class="featured-card__group">
+        <span></span>{info.name}
+      </a>
+      <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
+    </div>
+    <h3><a href={href}>{post.data.title}</a></h3>
+    <p>{post.excerpt}</p>
+    <div class="featured-card__foot">
+      <span><Icon name="clock" size={14} /> {post.readingTime} 分钟阅读</span>
+      <span class="featured-card__more">阅读全文 <Icon name="arrow-right" size={15} /></span>
+    </div>
+  </div>
+</article>
+
+<style>
+  .featured-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out), border-color 0.35s ease;
+  }
+
+  .featured-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-4px);
+  }
+
+  .featured-card__cover {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    color: inherit;
+  }
+
+  .featured-card--large .featured-card__cover {
+    aspect-ratio: 16 / 9;
+  }
+
+  .featured-card--mini .featured-card__cover {
+    aspect-ratio: 16 / 8.5;
+  }
+
+  .featured-card__cover :global(img),
+  .featured-card__cover :global(.cover-art) {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.7s var(--ease-out);
+  }
+
+  .featured-card:hover .featured-card__cover :global(img),
+  .featured-card:hover .featured-card__cover :global(.cover-art) {
+    transform: scale(1.035);
+  }
+
+  .featured-card__badge {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(20, 18, 15, 0.46);
+    color: #fffaf2;
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    backdrop-filter: blur(10px);
+  }
+
+  .featured-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 22px 24px 24px;
+  }
+
+  .featured-card--large .featured-card__body {
+    padding: 30px 34px 32px;
+  }
+
+  .featured-card__meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.02em;
+  }
+
+  .featured-card__group {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--tone-color, var(--accent));
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+  }
+
+  .featured-card__group span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .featured-card h3 {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-serif);
+    font-size: 1.28rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.42;
+    text-wrap: balance;
+  }
+
+  .featured-card--large h3 {
+    font-size: clamp(1.65rem, 2.7vw, 2.15rem);
+    line-height: 1.3;
+  }
+
+  .featured-card h3 a {
+    color: inherit;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .featured-card:hover h3 a {
+    color: var(--accent);
+  }
+
+  .featured-card p {
+    display: -webkit-box;
+    margin: 12px 0 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.94rem;
+    line-height: 1.75;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .featured-card--large p {
+    max-width: 580px;
+    margin-top: 14px;
+    font-size: 1rem;
+    -webkit-line-clamp: 3;
+  }
+
+  .featured-card__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 20px;
+    color: var(--text-tertiary);
+    font-size: 0.8rem;
+  }
+
+  .featured-card__foot > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .featured-card__more {
+    color: var(--text);
+    font-weight: 600;
+    transition: color 0.2s ease, gap 0.2s ease;
+  }
+
+  .featured-card:hover .featured-card__more {
+    gap: 9px;
+    color: var(--accent);
+  }
+
+  @media (max-width: 640px) {
+    .featured-card--large .featured-card__body {
+      padding: 22px 22px 24px;
+    }
+
+    .featured-card--large .featured-card__cover {
+      aspect-ratio: 16 / 9.5;
+    }
+  }
+</style>

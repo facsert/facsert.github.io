@@ -1,0 +1,356 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CoverArt from '@/components/CoverArt.astro';
+import Icon from '@/components/Icon.astro';
+import { getGroupSummaries, getAllPosts } from '@/lib/posts';
+import { formatDate } from '@/lib/text';
+import { postUrl, withBase } from '@/lib/url';
+
+const posts = await getAllPosts();
+const groups = getGroupSummaries(posts);
+---
+
+<BaseLayout
+  title="分组"
+  description="拾光集的分组按照 Markdown 文件所在目录划分，每个一级文件夹就是一个独立分组。"
+>
+  <section class="page-hero" data-tone="teal">
+    <div class="container page-hero__inner">
+      <span class="page-hero__icon"><Icon name="layers" size={24} /></span>
+      <p class="eyebrow">COLLECTIONS · BY PATH</p>
+      <h1>按路径<em>分组</em></h1>
+      <p class="page-hero__lead">
+        每个分组对应 Markdown 文件所在的一级目录，目录名就是分组名。把文章放进不同的文件夹，它们会自动归入各自的册子。
+      </p>
+      <div class="page-hero__meta">
+        <span><Icon name="folder" size={15} />{groups.length} 个分组</span>
+        <span><Icon name="book-open" size={15} />{posts.length} 篇文章</span>
+        <span><code>src/content/posts/&lt;group&gt;/article.md</code></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-section groups-section">
+    <div class="container">
+      {groups.length > 0 ? (
+        <div class="group-rows">
+          {groups.map((group, index) => {
+            const info = group.info;
+            const url = withBase(`/groups/${encodeURIComponent(group.slug)}/`);
+            return (
+              <article class="group-row" data-tone={info.tone} data-reveal>
+                <a class="group-row__cover" href={url} aria-label={`进入 ${info.name} 分组`}>
+                  <CoverArt group={group.slug} variant="wide" index={index + 1} />
+                  <span class="group-row__path">
+                    <Icon name="folder" size={13} />
+                    posts/{group.slug}/
+                  </span>
+                </a>
+                <div class="group-row__body">
+                  <div class="group-row__top">
+                    <span class="group-row__index">{String(index + 1).padStart(2, '0')}</span>
+                    <span class="group-row__english">{info.english}</span>
+                    <span class="group-row__count">{group.count} 篇文章</span>
+                  </div>
+                  <h2 class="group-row__title">
+                    <a href={url}>{info.name}</a>
+                  </h2>
+                  <p class="group-row__desc">{info.description}</p>
+
+                  <ul class="group-row__latest" aria-label={`${info.name} 最新文章`}>
+                    {group.posts.slice(0, 3).map((post) => (
+                      <li>
+                        <a href={postUrl(post.id)}>
+                          <span class="group-row__date">{formatDate(post.data.pubDate, 'numeric')}</span>
+                          <span class="group-row__post-title">{post.data.title}</span>
+                          <Icon name="arrow-up-right" size={15} />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div class="group-row__foot">
+                    <span class="group-row__rule">
+                      <Icon name="git-branch" size={14} />
+                      目录即分组 · 无需手动配置
+                    </span>
+                    <a class="btn btn--ghost" href={url}>
+                      查看分组
+                      <Icon name="arrow-right" size={16} />
+                    </a>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <span class="empty-state__icon"><Icon name="layers" size={26} /></span>
+          <h2>还没有分组</h2>
+          <p>
+            在 <code>src/content/posts/</code> 下新建一个目录，例如
+            <code>git/</code>，并在其中放入 Markdown 文章，<code>git</code> 分组就会自动出现。
+          </p>
+          <a class="btn btn--primary" href={withBase('/')}>
+            回到首页
+            <Icon name="arrow-right" size={16} />
+          </a>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .groups-section {
+    padding-bottom: clamp(72px, 9vw, 110px);
+  }
+
+  .group-rows {
+    display: grid;
+    gap: 28px;
+  }
+
+  .group-row {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.3s ease, box-shadow 0.4s ease, transform 0.4s var(--ease-out);
+  }
+
+  .group-row:nth-child(even) {
+    grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.72fr);
+  }
+
+  .group-row:nth-child(even) .group-row__cover {
+    order: 2;
+  }
+
+  .group-row:nth-child(even) .group-row__body {
+    order: 1;
+  }
+
+  .group-row:hover {
+    border-color: color-mix(in srgb, var(--tone-color) 36%, var(--border));
+    box-shadow: var(--shadow-md);
+    transform: translateY(-4px);
+  }
+
+  .group-row__cover {
+    position: relative;
+    display: block;
+    min-height: 360px;
+    overflow: hidden;
+    text-decoration: none;
+  }
+
+  .group-row__cover :global(.cover-art) {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    transition: transform 0.7s var(--ease-out);
+  }
+
+  .group-row:hover .group-row__cover :global(.cover-art) {
+    transform: scale(1.05);
+  }
+
+  .group-row__path {
+    position: absolute;
+    bottom: 56px;
+    left: 26px;
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 8px;
+    background: rgba(20, 16, 12, 0.28);
+    color: rgba(255, 255, 255, 0.92);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    backdrop-filter: blur(6px);
+  }
+
+  .group-row__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: clamp(26px, 3.6vw, 42px);
+  }
+
+  .group-row__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .group-row__index {
+    color: var(--tone-color);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .group-row__english {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+  }
+
+  .group-row__count {
+    margin-left: auto;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--tone-soft);
+    color: var(--tone-color);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .group-row__title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.8rem, 3.2vw, 2.4rem);
+    letter-spacing: -0.03em;
+    line-height: 1.22;
+  }
+
+  .group-row__title a {
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .group-row__title a:hover {
+    color: var(--tone-color);
+  }
+
+  .group-row__desc {
+    max-width: 600px;
+    margin: 12px 0 22px;
+    color: var(--text-secondary);
+    font-size: 0.93rem;
+    line-height: 1.85;
+  }
+
+  .group-row__latest {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 24px;
+    padding: 0;
+    border-top: 1px dashed var(--border-strong);
+    list-style: none;
+  }
+
+  .group-row__latest li {
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .group-row__latest a {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 4px;
+    text-decoration: none;
+    transition: padding 0.25s var(--ease-out), color 0.2s ease;
+  }
+
+  .group-row__latest a:hover {
+    padding-left: 10px;
+    color: var(--tone-color);
+  }
+
+  .group-row__date {
+    flex: none;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+  }
+
+  .group-row__post-title {
+    flex: 1;
+    overflow: hidden;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .group-row__latest :global(.icon) {
+    flex: none;
+    color: var(--text-tertiary);
+  }
+
+  .group-row__latest a:hover :global(.icon) {
+    color: var(--tone-color);
+  }
+
+  .group-row__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: auto;
+  }
+
+  .group-row__rule {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.02em;
+  }
+
+  @media (max-width: 900px) {
+    .group-row,
+    .group-row:nth-child(even) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group-row:nth-child(even) .group-row__cover,
+    .group-row:nth-child(even) .group-row__body {
+      order: initial;
+    }
+
+    .group-row__cover {
+      min-height: 0;
+      aspect-ratio: 16 / 7.2;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .group-row {
+      border-radius: var(--radius-lg);
+    }
+
+    .group-row__cover {
+      aspect-ratio: 16 / 9;
+    }
+
+    .group-row__path {
+      bottom: 48px;
+      left: 18px;
+    }
+
+    .group-row__body {
+      padding: 22px 20px 24px;
+    }
+
+    .group-row__date {
+      display: none;
+    }
+  }
+</style>

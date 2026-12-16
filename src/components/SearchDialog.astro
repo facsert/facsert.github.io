@@ -1,0 +1,425 @@
+---
+import Icon from '@/components/Icon.astro';
+import { withBase } from '@/lib/url';
+
+const suggestions = ['Astro', 'Git', 'CSS', '写作', '效率'];
+---
+
+<dialog
+  id="search-dialog"
+  class="search-dialog"
+  data-search-dialog
+  data-index-url={withBase('/search-index.json')}
+  aria-labelledby="search-dialog-title"
+>
+  <div class="search-panel">
+    <h2 id="search-dialog-title" class="sr-only">搜索文章</h2>
+
+    <div class="search-input-row">
+      <Icon name="search" size={20} />
+      <input
+        type="search"
+        class="search-input"
+        data-search-input
+        placeholder="搜索文章、标签或分组…"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="搜索关键词"
+        aria-controls="search-results"
+      />
+      <button type="button" class="search-close" data-search-close aria-label="关闭搜索">
+        <kbd>ESC</kbd>
+        <Icon name="close" size={15} />
+      </button>
+    </div>
+
+    <div class="search-bar">
+      <span data-search-status aria-live="polite">输入关键词开始搜索</span>
+      <span class="search-bar__hint"><kbd>↑</kbd><kbd>↓</kbd> 选择 <kbd>↵</kbd> 打开</span>
+    </div>
+
+    <ul class="search-results" id="search-results" data-search-results role="listbox" aria-label="搜索结果"></ul>
+
+    <div class="search-empty" data-search-empty>
+      <div class="search-empty__icon"><Icon name="compass" size={26} /></div>
+      <p class="search-empty__title" data-search-empty-title>从一个关键词开始</p>
+      <p class="search-empty__text" data-search-empty-text>可以搜索文章标题、标签、分组或正文内容。</p>
+      <div class="search-suggest">
+        {suggestions.map((word) => (
+          <button type="button" data-search-suggestion={word}>#{word}</button>
+        ))}
+      </div>
+    </div>
+
+    <div class="search-foot">
+      <span><i></i> 全文静态索引 · 本地即时检索</span>
+      <span>{withBase('/search-index.json').replace(/^\//, '')}</span>
+    </div>
+  </div>
+</dialog>
+
+<style>
+  .search-dialog {
+    width: min(680px, calc(100vw - 32px));
+    max-height: min(680px, calc(100vh - 80px));
+    margin: 10vh auto auto;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+  }
+
+  .search-dialog::backdrop {
+    background: rgba(18, 15, 11, 0.48);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .search-dialog[open] {
+    animation: dialog-in 0.26s var(--ease-out);
+  }
+
+  .search-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: min(680px, calc(100vh - 80px));
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: var(--bg-elevated);
+    box-shadow: 0 40px 100px -30px rgba(10, 8, 5, 0.6);
+  }
+
+  .search-input-row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 18px 16px 22px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-tertiary);
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 1.06rem;
+  }
+
+  .search-input::placeholder {
+    color: var(--text-tertiary);
+  }
+
+  .search-input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .search-close {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-muted);
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease;
+  }
+
+  .search-close:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+
+  .search-close kbd {
+    font-family: inherit;
+    font-size: 0.64rem;
+    letter-spacing: 0.04em;
+  }
+
+  .search-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-muted);
+    color: var(--text-tertiary);
+    font-size: 0.74rem;
+  }
+
+  .search-bar__hint {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .search-bar__hint kbd {
+    display: inline-grid;
+    min-width: 19px;
+    height: 19px;
+    padding: 0 4px;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    line-height: 1;
+  }
+
+  .search-results {
+    display: none;
+    margin: 0;
+    padding: 8px;
+    overflow-y: auto;
+    list-style: none;
+    overscroll-behavior: contain;
+  }
+
+  .search-results.has-results {
+    display: block;
+  }
+
+  .search-results :global(.search-result) {
+    position: relative;
+    display: block;
+    padding: 13px 42px 14px 14px;
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+    transition: background 0.16s ease;
+  }
+
+  .search-results :global(.search-result:hover),
+  .search-results :global(.search-result.is-active) {
+    background: var(--bg-muted);
+  }
+
+  .search-results :global(.search-result__top) {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 5px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .search-results :global(.search-result__group) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .search-results :global(.search-result__group::before) {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    content: '';
+  }
+
+  .search-results :global(.search-result__title) {
+    display: block;
+    color: var(--text);
+    font-family: var(--font-serif);
+    font-size: 1.04rem;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  .search-results :global(.search-result__desc) {
+    display: -webkit-box;
+    margin: 5px 0 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+
+  .search-results :global(.search-result__tags) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 7px;
+  }
+
+  .search-results :global(.search-result__tag) {
+    color: var(--text-tertiary);
+    font-size: 0.7rem;
+  }
+
+  .search-results :global(.search-result mark) {
+    padding: 0 0.08em;
+    border-radius: 3px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .search-results :global(.search-result__arrow) {
+    position: absolute;
+    top: 50%;
+    right: 15px;
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    color: var(--text-tertiary);
+    transform: translateY(-50%);
+    transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+  }
+
+  .search-results :global(.search-result.is-active .search-result__arrow) {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .search-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 38px 24px 34px;
+    text-align: center;
+  }
+
+  .search-empty[hidden] {
+    display: none;
+  }
+
+  .search-empty__icon {
+    display: grid;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 16px;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--bg-muted);
+    color: var(--accent);
+    transform: rotate(-4deg);
+  }
+
+  .search-empty__title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.16rem;
+    font-weight: 700;
+  }
+
+  .search-empty__text {
+    margin: 7px 0 18px;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+  }
+
+  .search-suggest {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .search-suggest button {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .search-suggest button:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .search-foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 22px;
+    border-top: 1px solid var(--border);
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.63rem;
+    letter-spacing: 0.02em;
+  }
+
+  .search-foot span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+  }
+
+  .search-foot i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--success);
+  }
+
+  @keyframes dialog-in {
+    from {
+      opacity: 0;
+      transform: translateY(-14px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @media (max-width: 560px) {
+    .search-dialog {
+      width: calc(100vw - 20px);
+      max-height: calc(100vh - 40px);
+      margin-top: 52px;
+    }
+
+    .search-panel {
+      max-height: calc(100vh - 52px);
+    }
+
+    .search-bar__hint,
+    .search-foot span:last-child {
+      display: none;
+    }
+
+    .search-foot {
+      justify-content: center;
+    }
+  }
+</style>

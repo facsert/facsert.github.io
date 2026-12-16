@@ -1,0 +1,945 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Icon from '@/components/Icon.astro';
+import { siteConfig, socialLinks } from '@/config/site';
+import { getAllPosts, getGroupSummaries, getTagSummaries } from '@/lib/posts';
+import { formatCount } from '@/lib/text';
+import { postUrl, withBase } from '@/lib/url';
+
+const posts = await getAllPosts();
+const groups = getGroupSummaries(posts);
+const tags = getTagSummaries(posts);
+const totalWords = posts.reduce((total, post) => total + post.wordCount, 0);
+const latest = posts[0];
+const socials = socialLinks.map((item) => ({
+  ...item,
+  href: item.external || item.href.startsWith('mailto:') ? item.href : withBase(item.href),
+}));
+
+const stack = [
+  'Astro 5',
+  'TypeScript',
+  'Markdown',
+  'Content Collections',
+  'Shiki',
+  'Giscus',
+  'GitHub Pages',
+];
+---
+
+<BaseLayout title="关于" description={`关于 ${siteConfig.title} 和作者 ${siteConfig.author}。`}>
+  <section class="page-hero about-hero" data-tone="persimmon">
+    <div class="container about-hero__grid">
+      <div class="about-hero__content">
+        <p class="eyebrow">ABOUT · HELLO THERE</p>
+        <h1>你好，我是<em>{siteConfig.author}</em>。</h1>
+        <p class="page-hero__lead">{siteConfig.bio}</p>
+
+        <div class="about-hero__actions">
+          <a class="btn btn--primary" href={`mailto:${siteConfig.email}`}>
+            <Icon name="mail" size={16} />
+            给我写信
+          </a>
+          <a class="btn btn--ghost" href={siteConfig.github} target="_blank" rel="noopener noreferrer">
+            <Icon name="github" size={16} />
+            GitHub
+          </a>
+        </div>
+
+        <div class="page-hero__meta">
+          <span><Icon name="map-pin" size={15} />{siteConfig.location}</span>
+          <span><Icon name="feather" size={15} />从 {siteConfig.foundedYear} 年开始写字</span>
+          <span><Icon name="mail" size={15} />{siteConfig.email}</span>
+        </div>
+      </div>
+
+      <div class="about-portrait" data-reveal>
+        <div class="about-portrait__frame">
+          <span class="about-portrait__ring" aria-hidden="true"></span>
+          <span class="about-portrait__mark" aria-hidden="true">{siteConfig.authorInitial}</span>
+          <span class="about-portrait__name">{siteConfig.authorEn}</span>
+          <span class="about-portrait__role">FRONTEND ENGINEER · WRITER</span>
+        </div>
+        <div class="about-portrait__sticker" aria-hidden="true">
+          <span>保持好奇</span>
+          <strong>KEEP<br />CURIOUS</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-section about-section">
+    <div class="container about-layout">
+      <div class="about-main">
+        <article class="about-card about-story" data-reveal>
+          <span class="eyebrow">STORIES</span>
+          <h2>关于这个博客</h2>
+          <p>
+            「{siteConfig.title}」是我的个人知识花园。名字取意于“拾起时光的碎片”——把学习过程中想明白的事、
+            踩过的坑、读过的书和路过的风景，认真地记录下来，留给未来的自己，也分享给恰好路过的你。
+          </p>
+          <p>
+            这里没有固定的更新频率，也不追逐热点。比起“快速产出”，我更在意一篇文章是否把一个问题的来龙去脉讲清楚。
+            所以你会看到比较长的教程、带注释的代码片段，以及一些仍然在思考中的、未必有标准答案的随笔。
+          </p>
+
+          <div class="about-tree">
+            <div class="about-tree__head">
+              <span class="about-tree__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span>目录结构 · 分组规则</span>
+            </div>
+            <pre><code>src/content/posts/
+├── <span class="t-git">git/</span>          <span class="t-comment">→ 分组：git</span>
+│   ├── rebase-guide.md
+│   └── conventional-commits.md
+├── <span class="t-front">frontend/</span>     <span class="t-comment">→ 分组：frontend</span>
+│   └── astro-content-collections.md
+└── notes/          <span class="t-comment">→ 分组：notes</span>
+    └── write-to-think.md</code></pre>
+          </div>
+          <p class="about-story__hint">
+            <Icon name="sparkles" size={15} />
+            把 Markdown 放进对应目录，它就会自动归入同名分组；标签写在 frontmatter 的 <code>tags</code> 中。
+          </p>
+        </article>
+
+        {groups.length > 0 && (
+          <article class="about-card" data-reveal>
+            <span class="eyebrow">TOPICS</span>
+            <h2>我写些什么</h2>
+            <p class="about-card__intro">目前的内容主要围绕这几个方向展开，点击任意一个分组可以查看对应的文章。</p>
+            <div class="about-topics">
+              {groups.map((group) => (
+                <a class="about-topic" href={withBase(`/groups/${encodeURIComponent(group.slug)}/`)} data-tone={group.info.tone}>
+                  <span class="about-topic__icon"><Icon name={group.info.icon} size={19} /></span>
+                  <span class="about-topic__body">
+                    <strong>{group.info.name}</strong>
+                    <small>{group.info.description}</small>
+                  </span>
+                  <span class="about-topic__count">{group.count} 篇</span>
+                  <Icon name="arrow-up-right" size={16} />
+                </a>
+              ))}
+            </div>
+          </article>
+        )}
+
+        <article class="about-card" data-reveal>
+          <span class="eyebrow">TOOLBOX</span>
+          <h2>这个站点如何搭建</h2>
+          <p class="about-card__intro">
+            站点使用 Astro 构建为纯静态网站：写文章只需要新增一个 Markdown 文件，提交到 GitHub 后由
+            GitHub Actions 自动构建并发布到 GitHub Pages。
+          </p>
+          <div class="about-stack">
+            {stack.map((item) => (
+              <span class="about-stack__item">{item}</span>
+            ))}
+          </div>
+          <ul class="about-check">
+            <li><Icon name="check" size={15} />Markdown 即文章，路径一级目录即分组</li>
+            <li><Icon name="check" size={15} />标签自动聚合为分类，发布时间自动生成归档</li>
+            <li><Icon name="check" size={15} />内置站内搜索（⌘ / Ctrl + K）、RSS 与站点地图</li>
+            <li><Icon name="check" size={15} />浅色 / 深色主题、响应式布局与无刷新主题切换</li>
+          </ul>
+        </article>
+      </div>
+
+      <aside class="about-aside">
+        <div class="profile-card" data-reveal>
+          <div class="profile-card__top">
+            <span class="profile-card__avatar" aria-hidden="true">{siteConfig.authorInitial}</span>
+            <div>
+              <strong>{siteConfig.author}</strong>
+              <span>{siteConfig.authorEn}</span>
+            </div>
+          </div>
+          <p class="profile-card__bio">{siteConfig.tagline}</p>
+          <dl class="profile-stats">
+            <div>
+              <dt>文章</dt>
+              <dd>{posts.length}</dd>
+            </div>
+            <div>
+              <dt>分组</dt>
+              <dd>{groups.length}</dd>
+            </div>
+            <div>
+              <dt>标签</dt>
+              <dd>{tags.length}</dd>
+            </div>
+            <div>
+              <dt>字数</dt>
+              <dd>{formatCount(totalWords)}</dd>
+            </div>
+          </dl>
+          <div class="profile-location">
+            <Icon name="map-pin" size={15} />
+            {siteConfig.location}
+          </div>
+        </div>
+
+        <div class="now-card" data-tone="teal" data-reveal>
+          <span class="now-card__label">NOW · 此刻</span>
+          <h2>最近在忙什么</h2>
+          <ul class="now-list">
+            <li>
+              <span class="now-list__key">在做</span>
+              <span class="now-list__val">{siteConfig.profile.now}</span>
+            </li>
+            <li>
+              <span class="now-list__key">在读</span>
+              <span class="now-list__val">{siteConfig.profile.reading}</span>
+            </li>
+            <li>
+              <span class="now-list__key">在写</span>
+              <span class="now-list__val">{siteConfig.profile.building}</span>
+            </li>
+          </ul>
+          {latest && (
+            <a class="now-card__latest" href={postUrl(latest.id)}>
+              <span>最新文章</span>
+              <strong>{latest.data.title}</strong>
+            </a>
+          )}
+        </div>
+
+        <div class="social-card" data-reveal>
+          <span class="eyebrow">FIND ME</span>
+          <h2>在这些地方找我</h2>
+          <div class="social-list">
+            {socials.map((item) => (
+              <a
+                href={item.href}
+                target={item.external ? '_blank' : undefined}
+                rel={item.external ? 'noopener noreferrer' : undefined}
+              >
+                <span class="social-list__icon"><Icon name={item.icon} size={17} /></span>
+                <span>{item.label}</span>
+                <Icon name="arrow-up-right" size={15} />
+              </a>
+            ))}
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="container">
+      <section class="about-cta" data-reveal>
+        <div>
+          <span class="about-cta__label">SAY HELLO</span>
+          <h2>如果这些文字有回声，欢迎来信。</h2>
+          <p>无论是文章里的错误、不同的看法，还是只是想说声谢谢，我都很乐意读到你的消息。</p>
+        </div>
+        <a class="btn btn--accent" href={`mailto:${siteConfig.email}`}>
+          <Icon name="mail" size={16} />
+          {siteConfig.email}
+        </a>
+      </section>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .about-hero__grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: center;
+    gap: clamp(32px, 6vw, 72px);
+  }
+
+  .about-hero__content {
+    min-width: 0;
+  }
+
+  .about-hero h1 {
+    margin: 18px 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.35rem, 5vw, 3.85rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1.2;
+  }
+
+  .about-hero h1 em {
+    color: var(--accent);
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .about-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .about-portrait {
+    position: relative;
+    justify-self: end;
+    width: min(100%, 330px);
+  }
+
+  .about-portrait__frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 4.5;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    background: linear-gradient(160deg, #2a2620, #191713);
+    box-shadow: var(--shadow-lg);
+    color: #f6f2ea;
+    transform: rotate(2.5deg);
+  }
+
+  .about-portrait__ring {
+    position: absolute;
+    width: 68%;
+    aspect-ratio: 1;
+    border: 1px dashed rgba(255, 154, 120, 0.5);
+    border-radius: 50%;
+  }
+
+  .about-portrait__ring::before {
+    position: absolute;
+    inset: 14%;
+    border: 1px solid rgba(246, 242, 234, 0.15);
+    border-radius: 50%;
+    content: '';
+  }
+
+  .about-portrait__mark {
+    position: relative;
+    z-index: 1;
+    font-family: var(--font-serif);
+    font-size: clamp(5.2rem, 10vw, 7.6rem);
+    font-weight: 700;
+    line-height: 1;
+    text-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  }
+
+  .about-portrait__name {
+    position: relative;
+    z-index: 1;
+    margin-top: 18px;
+    color: #ff9d7c;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    letter-spacing: 0.24em;
+  }
+
+  .about-portrait__role {
+    position: relative;
+    z-index: 1;
+    margin-top: 5px;
+    color: rgba(246, 242, 234, 0.5);
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    letter-spacing: 0.16em;
+  }
+
+  .about-portrait__sticker {
+    position: absolute;
+    right: -22px;
+    bottom: -20px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    background: var(--accent);
+    box-shadow: var(--shadow-md);
+    color: #fff9ef;
+    transform: rotate(-6deg);
+  }
+
+  .about-portrait__sticker span {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+  }
+
+  .about-portrait__sticker strong {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    line-height: 1.35;
+  }
+
+  .about-section {
+    padding-bottom: clamp(30px, 5vw, 60px);
+  }
+
+  .about-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: clamp(24px, 4vw, 44px);
+    align-items: start;
+  }
+
+  .about-main {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  .about-card {
+    padding: clamp(24px, 3.6vw, 38px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .about-card h2 {
+    margin: 10px 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.5rem, 2.6vw, 1.92rem);
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+  }
+
+  .about-card__intro {
+    margin: 12px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+    line-height: 1.85;
+  }
+
+  .about-story p:not(.about-story__hint) {
+    margin: 16px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+    line-height: 1.95;
+  }
+
+  .about-tree {
+    margin-top: 24px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--code-bg);
+  }
+
+  .about-tree__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-muted);
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.08em;
+  }
+
+  .about-tree__dots {
+    display: inline-flex;
+    gap: 5px;
+  }
+
+  .about-tree__dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+
+  .about-tree__dots i:first-child {
+    background: var(--accent);
+  }
+
+  .about-tree pre {
+    margin: 0;
+    padding: 18px 20px;
+    overflow-x: auto;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.85;
+  }
+
+  .t-git {
+    color: #d8693f;
+    font-weight: 600;
+  }
+
+  .t-front {
+    color: #2a8b83;
+    font-weight: 600;
+  }
+
+  .t-comment {
+    color: var(--text-tertiary);
+  }
+
+  html[data-theme='dark'] .t-git {
+    color: #ff9770;
+  }
+
+  html[data-theme='dark'] .t-front {
+    color: #7fd2ca;
+  }
+
+  .about-story__hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 16px 0 0;
+    color: var(--text-tertiary);
+    font-size: 0.8rem;
+    line-height: 1.75;
+  }
+
+  .about-story__hint :global(.icon) {
+    flex: none;
+    margin-top: 3px;
+    color: var(--accent);
+  }
+
+  .about-story__hint code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--bg-muted);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+
+  .about-topics {
+    display: grid;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .about-topic {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    text-decoration: none;
+    transition: border-color 0.25s ease, background 0.25s ease, transform 0.3s var(--ease-out);
+  }
+
+  .about-topic:hover {
+    border-color: color-mix(in srgb, var(--tone-color) 42%, var(--border));
+    background: var(--tone-soft);
+    transform: translateX(4px);
+  }
+
+  .about-topic__icon {
+    display: grid;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--tone-soft);
+    color: var(--tone-color);
+  }
+
+  .about-topic:hover .about-topic__icon {
+    background: var(--tone-color);
+    color: #fffaf4;
+  }
+
+  .about-topic__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .about-topic__body strong {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+  }
+
+  .about-topic__body small {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .about-topic__count {
+    flex: none;
+    color: var(--tone-color);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .about-topic :global(.icon:last-child) {
+    flex: none;
+    color: var(--text-tertiary);
+  }
+
+  .about-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .about-stack__item {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-muted);
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+
+  .about-check {
+    display: grid;
+    gap: 10px;
+    margin: 20px 0 0;
+    padding: 18px 0 0;
+    border-top: 1px dashed var(--border-strong);
+    list-style: none;
+  }
+
+  .about-check li {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    color: var(--text-secondary);
+    font-size: 0.86rem;
+    line-height: 1.7;
+  }
+
+  .about-check :global(.icon) {
+    flex: none;
+    margin-top: 4px;
+    color: var(--success);
+  }
+
+  .about-aside {
+    position: sticky;
+    top: calc(var(--header-height) + 22px);
+    display: grid;
+    gap: 18px;
+  }
+
+  .profile-card,
+  .social-card {
+    padding: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .profile-card__top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .profile-card__avatar {
+    display: grid;
+    width: 52px;
+    height: 52px;
+    place-items: center;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #e16a42, #b83f22);
+    color: #fff6eb;
+    font-family: var(--font-serif);
+    font-size: 1.4rem;
+    font-weight: 700;
+    transform: rotate(-3deg);
+  }
+
+  .profile-card__top strong {
+    display: block;
+    font-family: var(--font-serif);
+    font-size: 1.12rem;
+  }
+
+  .profile-card__top span:not(.profile-card__avatar) {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    letter-spacing: 0.12em;
+  }
+
+  .profile-card__bio {
+    margin: 14px 0 16px;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    line-height: 1.8;
+  }
+
+  .profile-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin: 0;
+    padding: 14px 6px;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .profile-stats div {
+    text-align: center;
+  }
+
+  .profile-stats dt {
+    color: var(--text-tertiary);
+    font-size: 0.66rem;
+  }
+
+  .profile-stats dd {
+    margin: 2px 0 0;
+    font-family: var(--font-serif);
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .profile-location {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 13px;
+    color: var(--text-tertiary);
+    font-size: 0.78rem;
+  }
+
+  .now-card {
+    padding: 22px;
+    overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--tone-color) 28%, var(--border));
+    border-radius: var(--radius-lg);
+    background: linear-gradient(155deg, var(--tone-soft), var(--bg-elevated) 76%);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .now-card__label {
+    color: var(--tone-color);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+  }
+
+  .now-card h2 {
+    margin: 6px 0 14px;
+    font-family: var(--font-serif);
+    font-size: 1.12rem;
+  }
+
+  .now-list {
+    display: grid;
+    gap: 10px;
+    margin: 0 0 16px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .now-list li {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+
+  .now-list__key {
+    flex: none;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--bg-elevated);
+    color: var(--tone-color);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    font-weight: 600;
+  }
+
+  .now-list__val {
+    color: var(--text-secondary);
+    font-size: 0.83rem;
+    line-height: 1.6;
+  }
+
+  .now-card__latest {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding-top: 13px;
+    border-top: 1px dashed color-mix(in srgb, var(--tone-color) 30%, var(--border));
+    text-decoration: none;
+  }
+
+  .now-card__latest span {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.08em;
+  }
+
+  .now-card__latest strong {
+    font-family: var(--font-serif);
+    font-size: 0.92rem;
+    line-height: 1.55;
+    transition: color 0.2s ease;
+  }
+
+  .now-card__latest:hover strong {
+    color: var(--tone-color);
+  }
+
+  .social-card h2 {
+    margin: 7px 0 14px;
+    font-family: var(--font-serif);
+    font-size: 1.12rem;
+  }
+
+  .social-list {
+    display: grid;
+    gap: 6px;
+  }
+
+  .social-list a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 11px;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .social-list a:hover {
+    background: var(--bg-muted);
+    color: var(--accent);
+  }
+
+  .social-list__icon {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border-radius: 9px;
+    background: var(--bg-muted);
+    color: var(--text);
+  }
+
+  .social-list a span:nth-child(2) {
+    flex: 1;
+  }
+
+  .social-list a:hover .social-list__icon {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .about-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-top: clamp(44px, 6vw, 64px);
+    padding: clamp(28px, 4vw, 44px);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(135deg, #24211c, #171512);
+    box-shadow: var(--shadow-lg);
+    color: #f6f2ea;
+  }
+
+  .about-cta__label {
+    color: #ff9d7c;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+  }
+
+  .about-cta h2 {
+    margin: 8px 0 8px;
+    font-family: var(--font-serif);
+    font-size: clamp(1.4rem, 2.8vw, 1.95rem);
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+  }
+
+  .about-cta p {
+    max-width: 580px;
+    margin: 0;
+    color: rgba(246, 242, 234, 0.65);
+    font-size: 0.9rem;
+    line-height: 1.85;
+  }
+
+  @media (max-width: 1000px) {
+    .about-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .about-aside {
+      position: static;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+
+    .social-card {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .about-hero__grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .about-portrait {
+      justify-self: start;
+      width: min(100%, 280px);
+      margin-bottom: 10px;
+    }
+
+    .about-portrait__frame {
+      aspect-ratio: 4 / 3.4;
+    }
+
+    .about-portrait__mark {
+      font-size: 5rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .about-aside {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .about-card {
+      padding: 22px 20px;
+      border-radius: var(--radius-lg);
+    }
+
+    .about-portrait__sticker {
+      right: -8px;
+    }
+
+    .about-topic__body small {
+      display: none;
+    }
+
+    .about-cta {
+      padding: 26px 22px;
+      border-radius: var(--radius-lg);
+    }
+  }
+</style>

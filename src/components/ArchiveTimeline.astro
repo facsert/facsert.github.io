@@ -1,0 +1,274 @@
+---
+import Icon from '@/components/Icon.astro';
+import { buildArchive, type BlogPost } from '@/lib/posts';
+import { getGroupInfo } from '@/lib/taxonomy';
+import { formatDate, padNumber } from '@/lib/text';
+import { postUrl } from '@/lib/url';
+
+interface Props {
+  posts: BlogPost[];
+  showYearNav?: boolean;
+}
+
+const { posts, showYearNav = false } = Astro.props;
+const years = buildArchive(posts);
+---
+
+{showYearNav && years.length > 1 && (
+  <nav class="archive-nav" aria-label="按年份跳转">
+    {years.map((year) => (
+      <a href={`#year-${year.year}`}>{year.year}<span>{year.count}</span></a>
+    ))}
+  </nav>
+)}
+
+<div class="archive-timeline">
+  {years.map((year) => (
+    <section class="archive-year" id={`year-${year.year}`} data-reveal>
+      <div class="archive-year__label">
+        <h3>{year.year}</h3>
+        <span>{year.count} 篇文章</span>
+      </div>
+
+      <div class="archive-year__content">
+        {year.months.map((month) => (
+          <div class="archive-month">
+            <div class="archive-month__label">{padNumber(month.month)}<small>月</small></div>
+            <ol class="archive-list">
+              {month.posts.map((post) => {
+                const info = getGroupInfo(post.group);
+                return (
+                  <li data-tone={info.tone}>
+                    <a class="archive-item" href={postUrl(post.id)}>
+                      <time datetime={post.data.pubDate.toISOString()} title={formatDate(post.data.pubDate)}>
+                        {padNumber(post.data.pubDate.getDate())}
+                      </time>
+                      <span class="archive-item__group">{info.name}</span>
+                      <span class="archive-item__title">{post.data.title}</span>
+                      <Icon name="arrow-up-right" size={15} />
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        ))}
+      </div>
+    </section>
+  ))}
+</div>
+
+<style>
+  .archive-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+
+  .archive-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.2s ease, color 0.2s ease;
+  }
+
+  .archive-nav a span {
+    color: var(--text-tertiary);
+    font-size: 0.72rem;
+  }
+
+  .archive-nav a:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .archive-year {
+    display: grid;
+    grid-template-columns: 118px minmax(0, 1fr);
+    gap: 36px;
+    padding: 32px 0 38px;
+    border-top: 1px solid var(--border);
+    scroll-margin-top: 100px;
+  }
+
+  .archive-year:first-child {
+    padding-top: 8px;
+    border-top: 0;
+  }
+
+  .archive-year__label h3 {
+    margin: 0;
+    color: var(--text);
+    font-family: var(--font-serif);
+    font-size: 2.9rem;
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    line-height: 1;
+  }
+
+  .archive-year__label span {
+    display: block;
+    margin-top: 9px;
+    color: var(--text-tertiary);
+    font-size: 0.78rem;
+  }
+
+  .archive-month {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .archive-month + .archive-month {
+    margin-top: 26px;
+  }
+
+  .archive-month__label {
+    padding-top: 12px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .archive-month__label small {
+    margin-left: 2px;
+    font-family: var(--font-sans);
+    font-size: 0.7rem;
+    font-weight: 400;
+  }
+
+  .archive-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .archive-list li + li {
+    border-top: 1px dashed var(--border);
+  }
+
+  .archive-item {
+    display: grid;
+    grid-template-columns: 30px 82px minmax(0, 1fr) 18px;
+    gap: 12px;
+    align-items: center;
+    padding: 13px 10px 13px 6px;
+    border-radius: 10px;
+    color: var(--text);
+    text-decoration: none;
+    transition: background 0.2s ease, padding 0.25s ease;
+  }
+
+  .archive-item time {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+  }
+
+  .archive-item__group {
+    overflow: hidden;
+    color: var(--tone-color, var(--accent));
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .archive-item__title {
+    overflow: hidden;
+    font-family: var(--font-serif);
+    font-size: 1.02rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+  }
+
+  .archive-item :global(svg) {
+    color: var(--text-tertiary);
+    opacity: 0;
+    transform: translate(-4px, 4px);
+    transition: opacity 0.2s ease, transform 0.2s ease, color 0.2s ease;
+  }
+
+  .archive-item:hover {
+    padding-left: 12px;
+    background: var(--bg-muted);
+  }
+
+  .archive-item:hover .archive-item__title {
+    color: var(--accent);
+  }
+
+  .archive-item:hover :global(svg) {
+    color: var(--accent);
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  @media (max-width: 760px) {
+    .archive-year {
+      grid-template-columns: 1fr;
+      gap: 18px;
+      padding: 28px 0 30px;
+    }
+
+    .archive-year__label {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .archive-year__label h3 {
+      font-size: 2.3rem;
+    }
+
+    .archive-year__label span {
+      margin-top: 0;
+    }
+
+    .archive-month {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .archive-month + .archive-month {
+      margin-top: 20px;
+    }
+
+    .archive-month__label {
+      padding-top: 0;
+    }
+
+    .archive-item {
+      grid-template-columns: 26px 72px minmax(0, 1fr);
+    }
+
+    .archive-item :global(svg) {
+      display: none;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .archive-item {
+      grid-template-columns: 24px minmax(0, 1fr);
+    }
+
+    .archive-item__group {
+      display: none;
+    }
+  }
+</style>

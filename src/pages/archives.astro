@@ -1,0 +1,133 @@
+---
+import ArchiveTimeline from '@/components/ArchiveTimeline.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Icon from '@/components/Icon.astro';
+import { buildArchive, getAllPosts } from '@/lib/posts';
+import { formatCount } from '@/lib/text';
+import { withBase } from '@/lib/url';
+
+const posts = await getAllPosts();
+const archive = buildArchive(posts);
+const years = archive.map((year) => year.year);
+const totalWords = posts.reduce((total, post) => total + post.wordCount, 0);
+const totalMinutes = posts.reduce((total, post) => total + post.readingTime, 0);
+const yearRange = years.length > 1 ? `${years[years.length - 1]} — ${years[0]}` : years.length === 1 ? String(years[0]) : '—';
+---
+
+<BaseLayout
+  title="归档"
+  description={`拾光集全部文章的时间归档，共 ${posts.length} 篇，按发布时间倒序排列。`}
+>
+  <section class="page-hero" data-tone="ochre">
+    <div class="container page-hero__inner">
+      <span class="page-hero__icon"><Icon name="calendar" size={24} /></span>
+      <p class="eyebrow">ARCHIVE · ALL NOTES</p>
+      <h1>时间<em>归档</em></h1>
+      <p class="page-hero__lead">
+        所有文章按发布时间从新到旧排列。时间不会说话，但写下的每一行字，都在替它留下痕迹。
+      </p>
+      <div class="page-hero__meta">
+        <span><Icon name="book-open" size={15} />共 {posts.length} 篇文章</span>
+        <span><Icon name="folder" size={15} />{yearRange}</span>
+        <span><Icon name="clock" size={15} />约 {totalMinutes} 分钟读完</span>
+        <span><Icon name="pen-line" size={15} />累计 {formatCount(totalWords)} 字</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="page-section archive-section">
+    <div class="container">
+      {archive.length > 0 ? (
+        <div class="archive-shell">
+          <div class="archive-shell__top">
+            <div class="archive-shell__title">
+              <span class="archive-shell__dot"></span>
+              <span>全部文章</span>
+              <small>{posts.length} 篇</small>
+            </div>
+            <span class="archive-shell__sort">
+              <Icon name="arrow-up" size={14} />
+              按发布时间倒序
+            </span>
+          </div>
+          <ArchiveTimeline posts={posts} showYearNav />
+        </div>
+      ) : (
+        <div class="empty-state">
+          <span class="empty-state__icon"><Icon name="calendar" size={26} /></span>
+          <h2>归档还是空的</h2>
+          <p>在 <code>src/content/posts/</code> 下添加 Markdown 文章后，它们会按时间出现在这里。</p>
+          <a class="btn btn--primary" href={withBase('/')}>
+            回到首页
+            <Icon name="arrow-right" size={16} />
+          </a>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .archive-section {
+    padding-bottom: clamp(72px, 9vw, 110px);
+  }
+
+  .archive-shell {
+    padding: clamp(10px, 2.4vw, 22px) clamp(18px, 4.4vw, 52px) clamp(20px, 3vw, 34px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .archive-shell__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 0 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .archive-shell__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+
+  .archive-shell__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  .archive-shell__title small {
+    color: var(--text-tertiary);
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    font-weight: 400;
+  }
+
+  .archive-shell__sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+  }
+
+  @media (max-width: 640px) {
+    .archive-shell {
+      padding: 8px 16px 22px;
+      border-radius: var(--radius-lg);
+    }
+  }
+</style>

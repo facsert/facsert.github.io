@@ -1,0 +1,277 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import Icon from '@/components/Icon.astro';
+import { getAllPosts } from '@/lib/posts';
+import { postUrl, withBase } from '@/lib/url';
+import { formatDate } from '@/lib/text';
+
+const recent = (await getAllPosts()).slice(0, 3);
+---
+
+<BaseLayout title="页面走丢了">
+  <section class="not-found" data-tone="persimmon">
+    <div class="container not-found__inner">
+      <div class="not-found__copy">
+        <p class="eyebrow">ERROR 404 · LOST IN NOTES</p>
+        <h1>这一页，<em>走丢了</em>。</h1>
+        <p class="not-found__lead">
+          你要找的页面可能被移动、改名，或者从来没有存在过。不如从下面的入口重新出发，或者翻一翻最近更新的文章。
+        </p>
+
+        <div class="not-found__actions">
+          <a class="btn btn--primary" href={withBase('/')}>
+            回到首页
+            <Icon name="arrow-right" size={16} />
+          </a>
+          <a class="btn btn--ghost" href={withBase('/archives/')}>
+            <Icon name="calendar" size={16} />
+            浏览归档
+          </a>
+        </div>
+
+        {recent.length > 0 && (
+          <div class="not-found__recent">
+            <span class="not-found__recent-label">或者，读读最近的文字</span>
+            <ul>
+              {recent.map((post) => (
+                <li>
+                  <a href={postUrl(post.id)}>
+                    <span class="not-found__recent-date">{formatDate(post.data.pubDate, 'short')}</span>
+                    <span>{post.data.title}</span>
+                    <Icon name="arrow-up-right" size={14} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <div class="not-found__art" aria-hidden="true">
+        <div class="not-found__card">
+          <span class="not-found__digit">4</span>
+          <span class="not-found__compass"><Icon name="compass" size={64} /></span>
+          <span class="not-found__digit">4</span>
+          <small>PAGE NOT FOUND · 拾光集</small>
+        </div>
+        <span class="not-found__tape"></span>
+        <span class="not-found__hint">别担心，好文章还在。</span>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .not-found {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: calc(100vh - var(--header-height) - 120px);
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 60% 60% at 85% 20%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 65%),
+      radial-gradient(ellipse 50% 50% at 5% 90%, color-mix(in srgb, var(--accent-2) 10%, transparent), transparent 70%),
+      var(--bg);
+  }
+
+  .not-found__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: center;
+    gap: clamp(36px, 6vw, 80px);
+    padding-top: clamp(40px, 7vw, 88px);
+    padding-bottom: clamp(48px, 8vw, 96px);
+  }
+
+  .not-found h1 {
+    margin: 18px 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.5rem, 5.4vw, 4.2rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.15;
+  }
+
+  .not-found h1 em {
+    color: var(--accent);
+    font-style: italic;
+    font-weight: 500;
+  }
+
+  .not-found__lead {
+    max-width: 440px;
+    margin: 20px 0 0;
+    color: var(--text-secondary);
+    font-size: 0.98rem;
+    line-height: 1.95;
+  }
+
+  .not-found__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .not-found__recent {
+    margin-top: 40px;
+    padding-top: 22px;
+    border-top: 1px dashed var(--border-strong);
+  }
+
+  .not-found__recent-label {
+    display: block;
+    margin-bottom: 10px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .not-found__recent ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .not-found__recent a {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 7px 0;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .not-found__recent a > span:nth-child(2) {
+    flex: 1;
+  }
+
+  .not-found__recent a:hover {
+    color: var(--accent);
+  }
+
+  .not-found__recent-date {
+    flex: none;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .not-found__recent :global(.icon) {
+    flex: none;
+    color: var(--text-tertiary);
+    transform: translateY(2px);
+  }
+
+  .not-found__art {
+    position: relative;
+    justify-self: center;
+    width: min(100%, 430px);
+    padding: 0 0 30px 30px;
+  }
+
+  .not-found__card {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1 / 0.92;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 30px;
+    background:
+      linear-gradient(155deg, rgba(255, 255, 255, 0.08), transparent 40%),
+      linear-gradient(160deg, #2a2620, #171512);
+    box-shadow: var(--shadow-lg);
+    color: #f6f2ea;
+    transform: rotate(-3deg);
+  }
+
+  .not-found__card::before {
+    position: absolute;
+    inset: 8%;
+    border: 1px dashed rgba(246, 242, 234, 0.16);
+    border-radius: 22px;
+    content: '';
+  }
+
+  .not-found__digit {
+    position: relative;
+    font-family: var(--font-serif);
+    font-size: clamp(6rem, 14vw, 9.5rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    text-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+  }
+
+  .not-found__compass {
+    position: relative;
+    display: grid;
+    width: clamp(74px, 10vw, 104px);
+    height: clamp(74px, 10vw, 104px);
+    margin: 0 clamp(-6px, -1vw, -2px);
+    place-items: center;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 14px 30px rgba(180, 70, 40, 0.45);
+    color: #fff6eb;
+  }
+
+  .not-found__card small {
+    position: absolute;
+    bottom: 13%;
+    left: 0;
+    width: 100%;
+    color: rgba(246, 242, 234, 0.48);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    letter-spacing: 0.24em;
+    text-align: center;
+  }
+
+  .not-found__tape {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    width: 110px;
+    height: 34px;
+    background: rgba(226, 184, 96, 0.55);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    transform: translateX(-50%) rotate(4deg);
+  }
+
+  .not-found__hint {
+    position: absolute;
+    right: -6px;
+    bottom: -2px;
+    padding: 10px 16px;
+    border-radius: 12px;
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-md);
+    color: var(--accent);
+    font-family: var(--font-serif);
+    font-size: 0.86rem;
+    font-weight: 600;
+    transform: rotate(7deg);
+  }
+
+  @media (max-width: 900px) {
+    .not-found__inner {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .not-found__art {
+      order: -1;
+      width: min(80%, 330px);
+      justify-self: start;
+    }
+  }
+</style>

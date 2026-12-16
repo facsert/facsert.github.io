@@ -1,0 +1,1002 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CoverArt from '@/components/CoverArt.astro';
+import Icon from '@/components/Icon.astro';
+import PostCard from '@/components/PostCard.astro';
+import SectionHeading from '@/components/SectionHeading.astro';
+import { siteConfig } from '@/config/site';
+import {
+  getAllPosts,
+  getAdjacentPosts,
+  getRelatedPosts,
+  type BlogPost,
+} from '@/lib/posts';
+import { getGroupInfo, tagToSlug } from '@/lib/taxonomy';
+import { formatDate } from '@/lib/text';
+import { assetUrl, encodePath, groupUrl, postUrl, tagUrl, withBase } from '@/lib/url';
+
+export async function getStaticPaths() {
+  const posts = await getAllPosts();
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post, allPosts: posts },
+  }));
+}
+
+interface Props {
+  post: BlogPost;
+  allPosts: BlogPost[];
+}
+
+const { post, allPosts } = Astro.props;
+const { Content, headings } = await render(post);
+const { group, data } = post;
+const groupInfo = getGroupInfo(group);
+const groupTone = groupInfo.tone;
+const tocHeadings = headings
+  .filter((heading) => heading.depth === 2 || heading.depth === 3)
+  .map((heading) => ({
+    ...heading,
+    // rehype-autolink-headings 会把 “#” 追加到标题文本里，目录中需要去掉
+    text: heading.text.replace(/\s*#\s*$/, '').trim(),
+  }));
+const related = getRelatedPosts(post, allPosts, 3);
+const { newer, older } = getAdjacentPosts(post, allPosts);
+const updated =
+  data.updatedDate && data.updatedDate.getTime() > data.pubDate.getTime() ? data.updatedDate : undefined;
+const hasCover = Boolean(data.cover);
+const coverSrc = data.cover ? assetUrl(data.cover) : undefined;
+
+const canonical = new URL(Astro.url.pathname, Astro.site ?? new URL(siteConfig.github));
+const coverUrl = new URL(coverSrc ?? withBase('/og-default.png'), canonical.origin).toString();
+const authorName = data.author || siteConfig.author;
+const editUrl = `https://github.com/${siteConfig.githubRepo}/edit/main/src/content/posts/${encodePath(post.id)}.md`;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: data.title,
+  description: post.excerpt,
+  datePublished: data.pubDate.toISOString(),
+  dateModified: (updated ?? data.pubDate).toISOString(),
+  inLanguage: 'zh-CN',
+  articleSection: groupInfo.name,
+  keywords: data.tags.join(', '),
+  wordCount: post.wordCount,
+  timeRequired: `PT${post.readingTime}M`,
+  image: coverUrl,
+  url: canonical.toString(),
+  mainEntityOfPage: { '@type': 'WebPage', '@id': canonical.toString() },
+  author: { '@type': 'Person', name: authorName },
+  publisher: { '@type': 'Organization', name: siteConfig.title },
+};
+const jsonLdText = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
+
+const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
+---
+
+<BaseLayout
+  title={data.title}
+  description={post.excerpt}
+  image={data.cover ?? '/og-default.png'}
+  type="article"
+  author={authorName}
+  publishedTime={data.pubDate}
+  updatedTime={updated}
+>
+  <script type="application/ld+json" is:inline set:html={jsonLdText} />
+
+  <div class="reading-progress" aria-hidden="true">
+    <span data-reading-progress></span>
+  </div>
+
+  <article class="post" data-article data-tone={groupTone}>
+    <header class="post-header">
+      <div class="container post-header__inner">
+        <nav class="post-breadcrumb" aria-label="面包屑导航">
+          <a href={withBase('/')}>首页</a>
+          <Icon name="chevron-right" size={13} />
+          <a href={withBase('/groups/')}>分组</a>
+          <Icon name="chevron-right" size={13} />
+          <a href={groupUrl(group)}>{groupInfo.name}</a>
+        </nav>
+
+        <div class="post-header__meta">
+          <a class="post-group" href={groupUrl(group)}>
+            <Icon name={groupInfo.icon} size={14} />
+            {groupInfo.name}
+          </a>
+          <span class="post-meta-item">
+            <Icon name="calendar" size={15} />
+            <time datetime={data.pubDate.toISOString()}>{formatDate(data.pubDate, 'long')}</time>
+          </span>
+          <span class="post-meta-item">
+            <Icon name="clock" size={15} />
+            {post.readingTime} 分钟阅读
+          </span>
+          <span class="post-meta-item">
+            <Icon name="pen-line" size={15} />
+            {post.wordCount.toLocaleString('zh-CN')} 字
+          </span>
+        </div>
+
+        <h1 class="post-title">{data.title}</h1>
+        <p class="post-excerpt">{post.excerpt}</p>
+
+        <div class="post-header__foot">
+          <div class="post-author">
+            <span class="post-author__avatar" aria-hidden="true">{siteConfig.authorInitial}</span>
+            <div>
+              <strong>{authorName}</strong>
+              <span>
+                发布于 {formatDate(data.pubDate, 'numeric')}
+                {updated && <> · 更新于 {formatDate(updated, 'numeric')}</>}
+              </span>
+            </div>
+          </div>
+
+          {data.tags.length > 0 && (
+            <div class="post-tags" aria-label="文章标签">
+              {data.tags.map((tag) => (
+                <a class="chip" href={tagUrl(tagToSlug(tag))}>
+                  <span>#</span>{tag}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+
+    <div class="container">
+      <figure class="post-cover" data-reveal>
+        {hasCover && coverSrc ? (
+          <img src={coverSrc} alt={data.title} loading="eager" decoding="async" />
+        ) : (
+          <CoverArt group={group} variant="wide" index={1} />
+        )}
+      </figure>
+    </div>
+
+    <div class="container post-layout">
+      <div class="post-main">
+        {tocHeadings.length > 0 && (
+          <details class="toc-mobile">
+            <summary>
+              <span><Icon name="layers" size={16} /> 本文目录</span>
+              <Icon name="chevron-down" size={16} />
+            </summary>
+            <nav aria-label="文章目录（移动端）">
+              <ol>
+                {tocHeadings.map((heading) => (
+                  <li class={`toc-depth-${heading.depth}`}>
+                    <a href={`#${heading.slug}`} data-toc-link data-target={heading.slug}>{heading.text}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </details>
+        )}
+
+        <div class="post-content prose">
+          <Content />
+        </div>
+
+        <footer class="post-footer">
+          {data.tags.length > 0 && (
+            <div class="post-footer__tags">
+              <span class="post-footer__label">标签</span>
+              <div class="post-tags">
+                {data.tags.map((tag) => (
+                  <a class="chip" href={tagUrl(tagToSlug(tag))}>
+                    <span>#</span>{tag}
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div class="post-license">
+            <span class="post-license__icon"><Icon name="feather" size={20} /></span>
+            <div>
+              <strong>版权与转载</strong>
+              <p>
+                本文采用 {siteConfig.license} 许可协议。转载请署名作者「{authorName}」并附上原文链接，且不得用于商业用途。
+              </p>
+            </div>
+          </div>
+
+          <div class="post-actions">
+            <button type="button" class="post-action" data-copy-link>
+              <Icon name="link" size={16} />
+              <span>复制文章链接</span>
+            </button>
+            <a class="post-action" href={editUrl} target="_blank" rel="noopener noreferrer">
+              <Icon name="github" size={16} />
+              <span>在 GitHub 上编辑</span>
+            </a>
+            <a class="post-action" href={withBase('/archives/')}>
+              <Icon name="calendar" size={16} />
+              <span>更多文章</span>
+            </a>
+          </div>
+        </footer>
+
+        {(newer || older) && (
+          <nav class="post-nav" aria-label="上一篇与下一篇">
+            {newer ? (
+              <a class="post-nav__item post-nav__item--newer" href={postUrl(newer.id)}>
+                <span class="post-nav__dir"><Icon name="arrow-left" size={15} /> 上一篇</span>
+                <strong>{newer.data.title}</strong>
+              </a>
+            ) : (
+              <span class="post-nav__item post-nav__item--empty">
+                <span class="post-nav__dir">已经是第一篇</span>
+              </span>
+            )}
+            {older ? (
+              <a class="post-nav__item post-nav__item--older" href={postUrl(older.id)}>
+                <span class="post-nav__dir">下一篇 <Icon name="arrow-right" size={15} /></span>
+                <strong>{older.data.title}</strong>
+              </a>
+            ) : (
+              <span class="post-nav__item post-nav__item--empty post-nav__item--older">
+                <span class="post-nav__dir">已经是最新一篇</span>
+              </span>
+            )}
+          </nav>
+        )}
+      </div>
+
+      <aside class="post-aside">
+        {tocHeadings.length > 0 && (
+          <div class="toc" data-toc>
+            <span class="toc__eyebrow">ON THIS PAGE</span>
+            <h2 class="toc__title">本文目录</h2>
+            <nav aria-label="文章目录">
+              <ol class="toc__list">
+                {tocHeadings.map((heading) => (
+                  <li class={`toc__item toc__item--depth-${heading.depth}`}>
+                    <a href={`#${heading.slug}`} data-toc-link data-target={heading.slug}>
+                      <span>{heading.text}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </div>
+        )}
+
+        <div class="aside-note">
+          <Icon name="book-open" size={18} />
+          <p>缓慢地读，认真地想。如果这篇文章对你有帮助，欢迎分享给同样需要它的人。</p>
+        </div>
+      </aside>
+    </div>
+  </article>
+
+  {related.length > 0 && (
+    <section class="related" aria-labelledby="related-title">
+      <div class="container">
+        <SectionHeading
+          id="related-title"
+          eyebrow="KEEP READING"
+          title="延伸阅读"
+          accent="也许你会喜欢"
+          description="根据标签和分组为你挑选的相关文章。"
+        />
+        <div class="related-grid">
+          {related.map((item, index) => (
+            <PostCard post={item} index={index + 1} />
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="comments" aria-labelledby="comments-title">
+    <div class="container comments__inner">
+      <div class="comments__head">
+        <span class="eyebrow">DISCUSSION</span>
+        <h2 id="comments-title">留言与讨论</h2>
+      </div>
+
+      {hasGiscus ? (
+        <div
+          class="giscus"
+          data-giscus
+          data-repo={siteConfig.giscus.repo}
+          data-repo-id={siteConfig.giscus.repoId}
+          data-category={siteConfig.giscus.category}
+          data-category-id={siteConfig.giscus.categoryId}
+          data-mapping={siteConfig.giscus.mapping}
+          data-reactions-enabled={siteConfig.giscus.reactionsEnabled}
+          data-input-position={siteConfig.giscus.inputPosition}
+          data-lang={siteConfig.giscus.lang}
+        >
+        </div>
+      ) : (
+        <div class="comments-off">
+          <span class="comments-off__icon"><Icon name="mail" size={22} /></span>
+          <div>
+            <strong>评论系统正在准备中</strong>
+            <p>
+              在 <code>src/config/site.ts</code> 的 <code>giscus</code> 中填入仓库名与
+              <code>repoId</code> 后，这里会自动启用基于 GitHub Discussions 的评论区。在此之前，欢迎通过
+              <a href={`mailto:${siteConfig.email}`}>邮件</a>与我交流。
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import '@/scripts/post';
+</script>
+
+<style>
+  .reading-progress {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 150;
+    height: 3px;
+    pointer-events: none;
+  }
+
+  .reading-progress span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #f0a35e);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform 0.08s linear;
+  }
+
+  .post {
+    padding-bottom: clamp(56px, 7vw, 84px);
+  }
+
+  .post-header {
+    position: relative;
+    padding: clamp(34px, 5.4vw, 64px) 0 clamp(28px, 4vw, 40px);
+    overflow: hidden;
+  }
+
+  .post-header::before {
+    position: absolute;
+    top: -190px;
+    right: -80px;
+    width: 480px;
+    height: 480px;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in srgb, var(--tone-color) 14%, transparent), transparent 68%);
+    content: '';
+    pointer-events: none;
+  }
+
+  .post-header__inner {
+    position: relative;
+    z-index: 1;
+    max-width: 980px;
+  }
+
+  .post-breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 24px;
+    color: var(--text-tertiary);
+    font-size: 0.8rem;
+  }
+
+  .post-breadcrumb a {
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .post-breadcrumb a:hover {
+    color: var(--accent);
+  }
+
+  .post-breadcrumb :global(.icon) {
+    opacity: 0.55;
+  }
+
+  .post-header__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 18px;
+    color: var(--text-tertiary);
+    font-size: 0.82rem;
+  }
+
+  .post-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border: 1px solid color-mix(in srgb, var(--tone-color) 26%, var(--border));
+    border-radius: 999px;
+    background: var(--tone-soft);
+    color: var(--tone-color);
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .post-group:hover {
+    background: var(--tone-color);
+    color: #fffaf4;
+  }
+
+  .post-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .post-title {
+    margin: 20px 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.05rem, 4.6vw, 3.45rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.28;
+    text-wrap: balance;
+  }
+
+  .post-excerpt {
+    max-width: 760px;
+    margin: 20px 0 0;
+    color: var(--text-secondary);
+    font-size: clamp(1rem, 1.4vw, 1.1rem);
+    line-height: 1.9;
+  }
+
+  .post-header__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 30px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+  }
+
+  .post-author {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .post-author__avatar {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #e16a42, #b83f22);
+    color: #fff6eb;
+    font-family: var(--font-serif);
+    font-size: 1.15rem;
+    font-weight: 700;
+    transform: rotate(-3deg);
+  }
+
+  .post-author strong {
+    display: block;
+    font-size: 0.92rem;
+    line-height: 1.4;
+  }
+
+  .post-author span:not(.post-author__avatar) {
+    display: block;
+    color: var(--text-tertiary);
+    font-size: 0.75rem;
+  }
+
+  .post-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .post-cover {
+    margin: 0;
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    background: var(--bg-muted);
+    box-shadow: var(--shadow-md);
+    aspect-ratio: 16 / 7;
+  }
+
+  .post-cover img,
+  .post-cover :global(.cover-art) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .post-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 800px) 250px;
+    justify-content: space-between;
+    gap: clamp(28px, 4vw, 56px);
+    align-items: start;
+    padding-top: clamp(38px, 5vw, 58px);
+  }
+
+  .post-main {
+    min-width: 0;
+  }
+
+  .post-content {
+    min-width: 0;
+  }
+
+  .post-aside {
+    position: sticky;
+    top: calc(var(--header-height) + 24px);
+    display: grid;
+    gap: 18px;
+  }
+
+  .toc {
+    padding: 20px 20px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .toc__eyebrow {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+  }
+
+  .toc__title {
+    margin: 4px 0 14px;
+    font-family: var(--font-serif);
+    font-size: 1.05rem;
+  }
+
+  .toc__list {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--border);
+    list-style: none;
+  }
+
+  .toc__item a {
+    display: block;
+    margin-left: -1px;
+    padding: 7px 0 7px 14px;
+    border-left: 2px solid transparent;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    line-height: 1.5;
+    text-decoration: none;
+    transition: color 0.2s ease, border-color 0.2s ease, padding 0.2s ease;
+  }
+
+  .toc__item a:hover {
+    color: var(--accent);
+  }
+
+  .toc__item a.is-active {
+    border-left-color: var(--accent);
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .toc__item--depth-3 a {
+    padding-left: 26px;
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+  }
+
+  .toc__item--depth-3 a.is-active {
+    color: var(--accent);
+  }
+
+  .aside-note {
+    display: flex;
+    gap: 10px;
+    padding: 16px 18px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-md);
+    color: var(--text-tertiary);
+    font-size: 0.76rem;
+    line-height: 1.8;
+  }
+
+  .aside-note :global(.icon) {
+    flex: none;
+    margin-top: 2px;
+    color: var(--accent);
+  }
+
+  .aside-note p {
+    margin: 0;
+  }
+
+  .toc-mobile {
+    display: none;
+    margin-bottom: 26px;
+    padding: 0 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+  }
+
+  .toc-mobile summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 13px 0;
+    color: var(--text);
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .toc-mobile summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .toc-mobile summary span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .toc-mobile[open] summary {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toc-mobile[open] summary :global(.icon:last-child) {
+    transform: rotate(180deg);
+  }
+
+  .toc-mobile ol {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 10px 0 14px;
+    list-style: none;
+  }
+
+  .toc-mobile a {
+    display: block;
+    padding: 6px 0;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    text-decoration: none;
+  }
+
+  .toc-mobile li.toc-depth-3 a {
+    padding-left: 16px;
+    font-size: 0.8rem;
+    color: var(--text-tertiary);
+  }
+
+  .toc-mobile a.is-active {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .post-footer {
+    margin-top: 44px;
+    padding-top: 26px;
+    border-top: 1px solid var(--border);
+  }
+
+  .post-footer__tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .post-footer__label {
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .post-license {
+    display: flex;
+    gap: 13px;
+    padding: 18px 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-muted);
+  }
+
+  .post-license__icon {
+    display: grid;
+    flex: none;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border-radius: 11px;
+    background: var(--bg-elevated);
+    color: var(--accent);
+  }
+
+  .post-license strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 0.86rem;
+  }
+
+  .post-license p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    line-height: 1.8;
+  }
+
+  .post-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .post-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+  }
+
+  .post-action:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .post-action.is-copied {
+    border-color: var(--success);
+    color: var(--success);
+  }
+
+  .post-nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 34px;
+  }
+
+  .post-nav__item {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 110px;
+    padding: 18px 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg-elevated);
+    text-decoration: none;
+    transition: transform 0.3s var(--ease-out), border-color 0.25s ease, box-shadow 0.3s ease;
+  }
+
+  a.post-nav__item:hover {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-3px);
+  }
+
+  .post-nav__item--older {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .post-nav__dir {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+  }
+
+  .post-nav__item strong {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+
+  .post-nav__item--empty {
+    border-style: dashed;
+    background: transparent;
+    opacity: 0.6;
+  }
+
+  .post-nav__item--empty .post-nav__dir {
+    color: var(--text-tertiary);
+  }
+
+  .related {
+    padding: clamp(52px, 7vw, 84px) 0;
+    border-top: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-muted) 42%, transparent);
+  }
+
+  .related-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 30px;
+  }
+
+  .comments {
+    padding: clamp(32px, 5vw, 56px) 0 clamp(60px, 8vw, 96px);
+  }
+
+  .comments__inner {
+    max-width: 900px;
+  }
+
+  .comments__head {
+    margin-bottom: 22px;
+  }
+
+  .comments__head h2 {
+    margin: 10px 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    letter-spacing: -0.02em;
+  }
+
+  .comments-off {
+    display: flex;
+    gap: 14px;
+    padding: 22px 24px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+  }
+
+  .comments-off__icon {
+    display: grid;
+    flex: none;
+    width: 42px;
+    height: 42px;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .comments-off strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.92rem;
+  }
+
+  .comments-off p {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    line-height: 1.85;
+  }
+
+  .comments-off code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--bg-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+  }
+
+  .comments-off a {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  @media (max-width: 1080px) {
+    .post-layout {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 860px;
+    }
+
+    .post-aside {
+      display: none;
+    }
+
+    .toc-mobile {
+      display: block;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .post-cover {
+      aspect-ratio: 16 / 8.6;
+      border-radius: var(--radius-lg);
+    }
+
+    .related-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 580px) {
+    .post-header {
+      padding-top: 28px;
+    }
+
+    .post-breadcrumb {
+      margin-bottom: 18px;
+    }
+
+    .post-title {
+      margin-top: 16px;
+      font-size: clamp(1.85rem, 8.6vw, 2.45rem);
+    }
+
+    .post-excerpt {
+      font-size: 0.96rem;
+    }
+
+    .post-cover {
+      aspect-ratio: 16 / 10.5;
+      margin-inline: calc(var(--gutter) * -0.25);
+      border-radius: var(--radius-md);
+    }
+
+    .post-layout {
+      padding-top: 30px;
+    }
+
+    .post-nav {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .post-nav__item--older {
+      align-items: flex-start;
+      text-align: left;
+    }
+
+    .post-nav__item--empty {
+      display: none;
+    }
+
+    .related-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .comments-off {
+      padding: 18px;
+    }
+  }
+</style>

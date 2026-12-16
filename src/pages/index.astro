@@ -1,0 +1,1271 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import CoverArt from '@/components/CoverArt.astro';
+import FeaturedCard from '@/components/FeaturedCard.astro';
+import Icon from '@/components/Icon.astro';
+import PostRow from '@/components/PostRow.astro';
+import SectionHeading from '@/components/SectionHeading.astro';
+import { siteConfig } from '@/config/site';
+import {
+  buildArchive,
+  getAllPosts,
+  getFeaturedPosts,
+  getGroupSummaries,
+  getTagSummaries,
+} from '@/lib/posts';
+import { getGroupInfo } from '@/lib/posts';
+import { formatCount, formatDate } from '@/lib/text';
+import { postUrl, tagUrl, withBase } from '@/lib/url';
+
+const posts = await getAllPosts();
+const featured = getFeaturedPosts(posts, 3);
+const [leadPost, ...miniPosts] = featured;
+const featuredIds = new Set(featured.map((post) => post.id));
+const latest = posts.filter((post) => !featuredIds.has(post.id)).slice(0, 5);
+const latestPosts = latest.length > 0 ? latest : posts.slice(0, 5);
+
+const groupSummaries = getGroupSummaries(posts);
+const tagSummaries = getTagSummaries(posts);
+const archive = buildArchive(posts);
+const totalWords = posts.reduce((total, post) => total + post.wordCount, 0);
+const groupsOnHome = groupSummaries.slice(0, 4);
+const tagsOnHome = tagSummaries.slice(0, 14);
+const archivePreview = archive.slice(0, 2).map((year) => ({
+  ...year,
+  months: year.months.slice(0, 3).map((month) => ({ ...month, posts: month.posts.slice(0, 3) })),
+}));
+
+const spotlight = leadPost ?? latestPosts[0];
+const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
+---
+
+<BaseLayout description={siteConfig.description} bodyClass="home-page">
+  <section class="hero" data-tone="persimmon">
+    <div class="hero__backdrop" aria-hidden="true">
+      <span class="hero__orb hero__orb--one"></span>
+      <span class="hero__orb hero__orb--two"></span>
+      <span class="hero__lines"></span>
+    </div>
+
+    <div class="container hero__grid">
+      <div class="hero__content" data-reveal>
+        <p class="eyebrow">PERSONAL NOTES · EST. {siteConfig.foundedYear}</p>
+        <h1 class="hero__title">
+          把思考写下来，<br />
+          <em>让时间</em>有迹可循。
+        </h1>
+        <p class="hero__lead">{siteConfig.bio}</p>
+
+        <div class="hero__actions">
+          <a class="btn btn--primary" href={withBase('/archives/')}>
+            开始阅读
+            <Icon name="arrow-right" size={17} />
+          </a>
+          <a class="btn btn--ghost" href={withBase('/about/')}>
+            关于作者
+            <Icon name="arrow-up-right" size={16} />
+          </a>
+        </div>
+
+        <dl class="hero__stats">
+          <div>
+            <dt>文章</dt>
+            <dd>{String(posts.length).padStart(2, '0')}</dd>
+          </div>
+          <div>
+            <dt>分组</dt>
+            <dd>{String(groupSummaries.length).padStart(2, '0')}</dd>
+          </div>
+          <div>
+            <dt>标签</dt>
+            <dd>{String(tagSummaries.length).padStart(2, '0')}</dd>
+          </div>
+          <div>
+            <dt>累计字数</dt>
+            <dd>{formatCount(totalWords)}</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="hero__stage" data-reveal>
+        <span class="hero__ring hero__ring--one" aria-hidden="true"></span>
+        <span class="hero__ring hero__ring--two" aria-hidden="true"></span>
+
+        {spotlight && spotlightGroup && (
+          <a class="hero-note" href={postUrl(spotlight.id)}>
+            <span class="hero-note__tape" aria-hidden="true"></span>
+            <span class="hero-note__label">
+              <span>今日手记</span>
+              <span>{formatDate(spotlight.data.pubDate, 'numeric')}</span>
+            </span>
+            <span class="hero-note__cover">
+              <CoverArt group={spotlight.group} variant="wide" index={1} />
+            </span>
+            <span class="hero-note__body">
+              <span class="hero-note__group" data-tone={spotlightGroup.tone}>
+                <Icon name={spotlightGroup.icon} size={14} />
+                {spotlightGroup.name}
+              </span>
+              <strong class="hero-note__title">{spotlight.data.title}</strong>
+              <span class="hero-note__excerpt">{spotlight.excerpt}</span>
+              <span class="hero-note__foot">
+                <span class="hero-note__read">
+                  <Icon name="clock" size={14} />
+                  {spotlight.readingTime} 分钟阅读
+                </span>
+                <span class="hero-note__more">
+                  阅读全文
+                  <Icon name="arrow-right" size={15} />
+                </span>
+              </span>
+            </span>
+          </a>
+        )}
+
+        <div class="hero-slip" aria-hidden="true">
+          <span class="hero-slip__label">NOW</span>
+          <span class="hero-slip__text">{siteConfig.profile.now}</span>
+        </div>
+
+        <div class="hero-stamp" aria-hidden="true">
+          <span class="hero-stamp__inner">
+            <em>慢慢写</em>
+            <small>比较快</small>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="container home-flow">
+    {featured.length > 0 && (
+      <section class="home-block" aria-labelledby="home-featured">
+        <SectionHeading
+          id="home-featured"
+          eyebrow="EDITOR'S PICK"
+          title="精选与置顶"
+          accent="近期值得读的"
+          description="从最新文章里挑出几篇，关于工具、方法与那些值得被反复咀嚼的思考。"
+          linkText="全部文章"
+          linkHref={withBase('/archives/')}
+        />
+
+        <div class:list={['featured-grid', featured.length === 1 ? 'featured-grid--single' : '']}>
+          {leadPost && <FeaturedCard post={leadPost} size="large" index={0} />}
+          {miniPosts.length > 0 && (
+            <div class="featured-side">
+              {miniPosts.map((post, index) => (
+                <FeaturedCard post={post} size="mini" index={index + 1} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    )}
+
+    <section class="home-block" aria-labelledby="home-latest">
+      <SectionHeading
+        id="home-latest"
+        eyebrow="LATEST NOTES"
+        title="最近更新"
+        accent="刚刚写下的"
+        description="按发布时间排列的新文章，记录学习中踩过的坑和想明白的事。"
+        linkText="查看归档"
+        linkHref={withBase('/archives/')}
+      />
+
+      {latestPosts.length > 0 ? (
+        <div class="latest-panel">
+          {latestPosts.map((post, index) => (
+            <PostRow post={post} index={index + 1} />
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <span class="empty-state__icon"><Icon name="pen-line" size={26} /></span>
+          <h2>这里还空着</h2>
+          <p>在 <code>src/content/posts/</code> 下新建一篇 Markdown，第一篇文章就会出现在这里。</p>
+        </div>
+      )}
+    </section>
+
+    {groupsOnHome.length > 0 && (
+      <section class="home-block" aria-labelledby="home-groups">
+        <SectionHeading
+          id="home-groups"
+          eyebrow="COLLECTIONS"
+          title="按路径分组"
+          accent="各自成册"
+          description="文章在 Markdown 目录中的一级文件夹，就是它所属的分组。"
+          linkText="所有分组"
+          linkHref={withBase('/groups/')}
+        />
+
+        <div class="group-grid">
+          {groupsOnHome.map((group, index) => {
+            const info = group.info;
+            return (
+              <article class="group-card" data-tone={info.tone} data-reveal style={`--delay: ${index * 70}ms`}>
+                <a class="group-card__cover" href={withBase(`/groups/${encodeURIComponent(group.slug)}/`)} aria-label={`查看 ${info.name} 分组`}>
+                  <CoverArt group={group.slug} variant="card" index={index + 1} />
+                </a>
+                <div class="group-card__body">
+                  <div class="group-card__head">
+                    <span class="group-card__icon">
+                      <Icon name={info.icon} size={18} />
+                    </span>
+                    <div>
+                      <h3>
+                        <a href={withBase(`/groups/${encodeURIComponent(group.slug)}/`)}>{info.name}</a>
+                      </h3>
+                      <p class="group-card__path">src/content/posts/{group.slug}/</p>
+                    </div>
+                    <span class="group-card__count">{group.count} 篇</span>
+                  </div>
+                  <p class="group-card__desc">{info.description}</p>
+                  <div class="group-card__latest">
+                    <span>最新</span>
+                    <a href={postUrl(group.latest.id)}>{group.latest.data.title}</a>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+    )}
+
+    <div class="home-split home-block">
+      <section class="taxonomy-panel" aria-labelledby="home-tags">
+        <SectionHeading
+          id="home-tags"
+          eyebrow="CATEGORIES"
+          title="按标签分类"
+          accent="找到同类"
+          linkText="全部分类"
+          linkHref={withBase('/categories/')}
+        />
+
+        {tagsOnHome.length > 0 ? (
+          <div class="tag-cloud">
+            {tagsOnHome.map((tag, index) => (
+              <a
+                class="tag-pill"
+                href={tagUrl(tag.slug)}
+                data-tone={['persimmon', 'teal', 'ochre', 'plum', 'moss', 'slate'][index % 6]}
+              >
+                <span class="tag-pill__hash">#</span>{tag.name}
+                <span class="tag-pill__count">{tag.count}</span>
+              </a>
+            ))}
+            {tagSummaries.length > tagsOnHome.length && (
+              <a class="tag-pill tag-pill--more" href={withBase('/categories/')}>
+                +{tagSummaries.length - tagsOnHome.length} 个标签
+              </a>
+            )}
+          </div>
+        ) : (
+          <p class="panel-empty">文章还没有标签，在 Markdown 的 frontmatter 里加上 <code>tags</code> 即可。</p>
+        )}
+      </section>
+
+      <section class="archive-panel" aria-labelledby="home-archive">
+        <SectionHeading
+          id="home-archive"
+          eyebrow="ARCHIVE"
+          title="时光归档"
+          accent="按时间倒序"
+          linkText="完整归档"
+          linkHref={withBase('/archives/')}
+        />
+
+        {archivePreview.length > 0 ? (
+          <div class="archive-mini">
+            {archivePreview.map((year) => (
+              <div class="archive-mini__year">
+                <div class="archive-mini__year-head">
+                  <span>{year.year}</span>
+                  <small>{year.count} 篇</small>
+                </div>
+                {year.months.map((month) => (
+                  <div class="archive-mini__month">
+                    <div class="archive-mini__month-label">{month.label}</div>
+                    <ul class="archive-mini__list">
+                      {month.posts.map((post) => (
+                        <li>
+                          <a href={postUrl(post.id)}>
+                            <span class="archive-mini__day">{formatDate(post.data.pubDate, 'short')}</span>
+                            <span class="archive-mini__title">{post.data.title}</span>
+                            <Icon name="arrow-up-right" size={14} />
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p class="panel-empty">暂时还没有文章。</p>
+        )}
+      </section>
+    </div>
+
+    <section class="author-strip" data-reveal aria-labelledby="home-about">
+      <div class="author-strip__avatar" aria-hidden="true">{siteConfig.authorInitial}</div>
+      <div class="author-strip__body">
+        <div class="author-strip__card">
+          <span class="author-strip__label">ABOUT THIS GARDEN</span>
+          <h2 id="home-about">你好，我是{siteConfig.author}。</h2>
+          <p>
+            白天写代码，晚上写字。这个博客是我的一块自留地——用 Astro 搭建，用 Markdown 耕种，
+            把关于前端、工具和日常的零碎想法，慢慢整理成可以回看的东西。
+          </p>
+        </div>
+        <a class="btn btn--ghost author-strip__btn" href={withBase('/about/')}>
+          更多关于我
+          <Icon name="arrow-right" size={16} />
+        </a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  /* ------------------------------- Hero ------------------------------- */
+
+  .hero {
+    position: relative;
+    padding: clamp(48px, 6.5vw, 88px) 0 clamp(70px, 8vw, 104px);
+    overflow: hidden;
+  }
+
+  .hero__backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .hero__orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(2px);
+  }
+
+  .hero__orb--one {
+    top: -28%;
+    left: -12%;
+    width: 60vw;
+    height: 60vw;
+    background: radial-gradient(circle at 40% 40%, rgba(211, 84, 44, 0.17), transparent 62%);
+  }
+
+  .hero__orb--two {
+    right: -18%;
+    bottom: -46%;
+    width: 54vw;
+    height: 54vw;
+    background: radial-gradient(circle at 50% 50%, rgba(48, 138, 130, 0.13), transparent 64%);
+  }
+
+  .hero__lines {
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 78px 78px;
+    mask-image: radial-gradient(ellipse at 70% 40%, #000, transparent 66%);
+    opacity: 0.5;
+    -webkit-mask-image: radial-gradient(ellipse at 70% 40%, #000, transparent 66%);
+  }
+
+  .hero__grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: center;
+    gap: clamp(36px, 6vw, 76px);
+  }
+
+  .hero__content {
+    min-width: 0;
+  }
+
+  .hero__title {
+    margin: 20px 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(2.55rem, 5.3vw, 4.35rem);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.18;
+  }
+
+  .hero__title em {
+    position: relative;
+    color: var(--accent);
+    font-style: italic;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .hero__title em::after {
+    position: absolute;
+    right: 0;
+    bottom: 0.02em;
+    left: 0;
+    height: 0.18em;
+    border-radius: 99px;
+    background: var(--accent-soft);
+    content: '';
+    z-index: -1;
+  }
+
+  .hero__lead {
+    max-width: 520px;
+    margin: 24px 0 0;
+    color: var(--text-secondary);
+    font-size: clamp(0.98rem, 1.4vw, 1.08rem);
+    line-height: 1.9;
+  }
+
+  .hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .hero__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 34px;
+    margin: 42px 0 0;
+    padding-top: 26px;
+    border-top: 1px solid var(--border);
+  }
+
+  .hero__stats div {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2px;
+  }
+
+  .hero__stats dt {
+    color: var(--text-tertiary);
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+  }
+
+  .hero__stats dd {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.7rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+  }
+
+  .hero__stats div:nth-child(4) dd {
+    color: var(--accent);
+  }
+
+  /* ------------------------------- Hero 便签舞台 ------------------------------- */
+
+  .hero__stage {
+    position: relative;
+    min-width: 0;
+    padding: 26px 22px 34px;
+  }
+
+  .hero__ring {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .hero__ring--one {
+    top: -6%;
+    right: -12%;
+    width: 70%;
+    aspect-ratio: 1;
+    border: 1px dashed color-mix(in srgb, var(--accent) 42%, transparent);
+    animation: spin 70s linear infinite;
+  }
+
+  .hero__ring--two {
+    right: 4%;
+    bottom: -16%;
+    width: 46%;
+    aspect-ratio: 1;
+    border: 1px solid var(--border-strong);
+  }
+
+  .hero-note {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-lg);
+    color: var(--text);
+    text-decoration: none;
+    transform: rotate(1.4deg);
+    transition: transform 0.5s var(--ease-out), box-shadow 0.5s ease;
+  }
+
+  .hero-note:hover {
+    transform: rotate(0deg) translateY(-6px);
+  }
+
+  .hero-note__tape {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    z-index: 3;
+    width: 96px;
+    height: 26px;
+    background: color-mix(in srgb, var(--accent) 32%, transparent);
+    backdrop-filter: blur(2px);
+    transform: translateX(-50%) rotate(-2deg);
+  }
+
+  .hero-note__label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 16px 20px 12px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .hero-note__cover {
+    display: block;
+    aspect-ratio: 16 / 7.4;
+    margin: 0 16px;
+    overflow: hidden;
+    border-radius: 14px;
+  }
+
+  .hero-note__cover :global(.cover-art) {
+    height: 100%;
+  }
+
+  .hero-note__body {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    padding: 18px 22px 22px;
+  }
+
+  .hero-note__group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--tone-soft);
+    color: var(--tone-color);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
+  .hero-note__title {
+    font-family: var(--font-serif);
+    font-size: clamp(1.2rem, 1.8vw, 1.48rem);
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.4;
+  }
+
+  .hero-note__excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    line-height: 1.75;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .hero-note__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 0.78rem;
+  }
+
+  .hero-note__read {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-tertiary);
+  }
+
+  .hero-note__more {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .hero-slip {
+    position: absolute;
+    top: -4px;
+    right: -14px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 186px;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fffdf7;
+    box-shadow: var(--shadow-md);
+    color: #23201b;
+    transform: rotate(4deg);
+  }
+
+  .hero-slip__label {
+    color: #d3542c;
+    font-family: var(--font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+  }
+
+  .hero-slip__text {
+    font-size: 0.78rem;
+    line-height: 1.6;
+  }
+
+  .hero-stamp {
+    position: absolute;
+    bottom: -6px;
+    left: -14px;
+    z-index: 2;
+    display: grid;
+    width: 92px;
+    height: 92px;
+    place-items: center;
+    border-radius: 50%;
+    background: #21201c;
+    box-shadow: var(--shadow-md);
+    color: #f6f2ea;
+    transform: rotate(-10deg);
+  }
+
+  .hero-stamp::before {
+    position: absolute;
+    inset: 7px;
+    border: 1px dashed rgba(246, 242, 234, 0.45);
+    border-radius: 50%;
+    content: '';
+  }
+
+  .hero-stamp__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    line-height: 1.25;
+  }
+
+  .hero-stamp em {
+    font-family: var(--font-serif);
+    font-size: 1rem;
+    font-style: normal;
+    font-weight: 600;
+  }
+
+  .hero-stamp small {
+    font-size: 0.62rem;
+    letter-spacing: 0.18em;
+    opacity: 0.72;
+  }
+
+  /* ------------------------------- Sections ------------------------------- */
+
+  .home-flow {
+    padding-bottom: clamp(70px, 9vw, 110px);
+  }
+
+  .home-block {
+    margin-top: clamp(56px, 7vw, 88px);
+  }
+
+  .home-flow > .home-block:first-child {
+    margin-top: clamp(8px, 2vw, 24px);
+  }
+
+  .featured-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  .featured-grid--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .featured-side {
+    display: grid;
+    gap: 24px;
+  }
+
+  .latest-panel {
+    margin-top: 28px;
+    padding: 6px 30px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .group-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 28px;
+  }
+
+  .group-card {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.4s var(--ease-out), box-shadow 0.4s ease, border-color 0.3s ease;
+  }
+
+  .group-card:hover {
+    border-color: color-mix(in srgb, var(--tone-color) 40%, var(--border));
+    box-shadow: var(--shadow-md);
+    transform: translateY(-5px);
+  }
+
+  .group-card__cover {
+    display: block;
+    aspect-ratio: 16 / 6.2;
+    overflow: hidden;
+  }
+
+  .group-card__cover :global(.cover-art) {
+    height: 100%;
+    transition: transform 0.6s var(--ease-out);
+  }
+
+  .group-card:hover .group-card__cover :global(.cover-art) {
+    transform: scale(1.04);
+  }
+
+  .group-card__body {
+    padding: 20px 22px 22px;
+  }
+
+  .group-card__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .group-card__icon {
+    display: grid;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border-radius: 12px;
+    background: var(--tone-soft);
+    color: var(--tone-color);
+  }
+
+  .group-card__head h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.26rem;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+
+  .group-card__head h3 a {
+    text-decoration: none;
+  }
+
+  .group-card__head h3 a:hover {
+    color: var(--tone-color);
+  }
+
+  .group-card__path {
+    margin: 3px 0 0;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    word-break: break-all;
+  }
+
+  .group-card__count {
+    flex: none;
+    margin-left: auto;
+    padding: 3px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .group-card__desc {
+    margin: 14px 0 16px;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    line-height: 1.75;
+  }
+
+  .group-card__latest {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-top: 13px;
+    border-top: 1px dashed var(--border-strong);
+    font-size: 0.8rem;
+    min-width: 0;
+  }
+
+  .group-card__latest span {
+    flex: none;
+    color: var(--tone-color);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+  }
+
+  .group-card__latest a {
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .group-card__latest a:hover {
+    color: var(--accent);
+  }
+
+  .home-split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    gap: clamp(24px, 4vw, 48px);
+    align-items: start;
+  }
+
+  .taxonomy-panel,
+  .archive-panel {
+    min-width: 0;
+  }
+
+  .taxonomy-panel :global(.section-heading),
+  .archive-panel :global(.section-heading) {
+    margin-bottom: 24px;
+  }
+
+  .tag-cloud {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 13px;
+    border: 1px solid color-mix(in srgb, var(--tone-color) 22%, var(--border));
+    border-radius: 999px;
+    background: var(--tone-soft);
+    color: var(--tone-ink);
+    font-size: 0.84rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: transform 0.25s var(--ease-spring), box-shadow 0.25s ease, background 0.25s ease;
+  }
+
+  .tag-pill:hover {
+    background: var(--tone-color);
+    box-shadow: 0 10px 22px -14px var(--tone-color);
+    color: #fffaf4;
+    transform: translateY(-3px) rotate(-1.2deg);
+  }
+
+  .tag-pill__hash {
+    opacity: 0.55;
+    font-family: var(--font-mono);
+  }
+
+  .tag-pill__count {
+    margin-left: 4px;
+    padding-left: 7px;
+    border-left: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    opacity: 0.7;
+  }
+
+  .tag-pill--more {
+    border-style: dashed;
+    border-color: var(--border-strong);
+    background: transparent;
+    color: var(--text-secondary);
+  }
+
+  .tag-pill--more:hover {
+    background: var(--text);
+    color: var(--bg);
+  }
+
+  .panel-empty {
+    margin: 0;
+    padding: 26px;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+  }
+
+  .archive-mini {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    min-width: 0;
+    padding: 22px 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .archive-mini__year + .archive-mini__year {
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  .archive-mini__year {
+    min-width: 0;
+  }
+
+  .archive-mini__year-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .archive-mini__year-head span {
+    font-family: var(--font-serif);
+    font-size: 1.65rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .archive-mini__year-head small {
+    color: var(--text-tertiary);
+    font-size: 0.72rem;
+  }
+
+  .archive-mini__month {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 0;
+  }
+
+  .archive-mini__month-label {
+    padding-top: 5px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .archive-mini__list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .archive-mini__list li {
+    min-width: 0;
+  }
+
+  .archive-mini__list a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 5px 7px;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+
+  .archive-mini__list a:hover {
+    background: var(--bg-muted);
+  }
+
+  .archive-mini__day {
+    flex: none;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+  }
+
+  .archive-mini__title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 0.86rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .archive-mini__list a:hover .archive-mini__title {
+    color: var(--accent);
+  }
+
+  .archive-mini__list :global(.icon) {
+    flex: none;
+    color: var(--text-tertiary);
+    opacity: 0;
+    transform: translate(-4px, 4px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .archive-mini__list a:hover :global(.icon) {
+    color: var(--accent);
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+
+  /* ------------------------------- Author strip ------------------------------- */
+
+  .author-strip {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 28px;
+    margin-top: clamp(60px, 8vw, 96px);
+    padding: clamp(26px, 4vw, 38px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(135deg, var(--bg-deep), #2b2720);
+    box-shadow: var(--shadow-lg);
+    color: #f6f2ea;
+  }
+
+  .author-strip__avatar {
+    display: grid;
+    width: 104px;
+    height: 104px;
+    place-items: center;
+    border: 1px solid rgba(255, 250, 244, 0.18);
+    border-radius: 28px;
+    background: linear-gradient(135deg, #e16a42, #b83f22);
+    box-shadow: 0 22px 44px -24px rgba(0, 0, 0, 0.8);
+    color: #fff6eb;
+    font-family: var(--font-serif);
+    font-size: 2.6rem;
+    font-weight: 700;
+    transform: rotate(-4deg);
+  }
+
+  .author-strip__body {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+    min-width: 0;
+  }
+
+  .author-strip__label {
+    color: #ff9d7c;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+  }
+
+  .author-strip__card h2 {
+    margin: 8px 0 8px;
+    font-family: var(--font-serif);
+    font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+    letter-spacing: -0.01em;
+    line-height: 1.35;
+  }
+
+  .author-strip__card p {
+    max-width: 620px;
+    margin: 0;
+    color: rgba(246, 242, 234, 0.68);
+    font-size: 0.9rem;
+    line-height: 1.85;
+  }
+
+  .author-strip__btn {
+    flex: none;
+    border-color: rgba(255, 250, 244, 0.22);
+    background: rgba(255, 250, 244, 0.05);
+    color: #f6f2ea;
+  }
+
+  .author-strip__btn:hover {
+    border-color: #ff9d7c;
+    background: #ff7a4d;
+    color: #1d0d06;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (max-width: 1020px) {
+    .hero__grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 46px;
+    }
+
+    .hero__content {
+      max-width: 640px;
+    }
+
+    .hero__stage {
+      max-width: 560px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .featured-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .featured-side {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .home-split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 760px) {
+    .hero {
+      padding-top: 36px;
+    }
+
+    .hero__title {
+      font-size: clamp(2.3rem, 10vw, 3rem);
+    }
+
+    .hero__stats {
+      gap: 14px 24px;
+    }
+
+    .hero__stats dd {
+      font-size: 1.42rem;
+    }
+
+    .hero__stage {
+      padding: 18px 6px 38px;
+    }
+
+    .hero-slip {
+      top: -22px;
+      right: 0;
+      width: 156px;
+      padding: 10px 12px;
+    }
+
+    .hero-slip__text {
+      font-size: 0.7rem;
+    }
+
+    .hero-stamp {
+      bottom: -10px;
+      left: 4px;
+      width: 76px;
+      height: 76px;
+    }
+
+    .hero-stamp em {
+      font-size: 0.86rem;
+    }
+
+    .latest-panel {
+      padding: 2px 18px;
+    }
+
+    .group-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .featured-side {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .group-card__cover {
+      aspect-ratio: 16 / 6.4;
+    }
+
+    .archive-mini {
+      padding: 18px;
+    }
+
+    .archive-mini__month {
+      grid-template-columns: 50px minmax(0, 1fr);
+    }
+
+    .author-strip {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+    }
+
+    .author-strip__avatar {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      font-size: 1.9rem;
+    }
+
+    .author-strip__body {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 20px;
+    }
+  }
+</style>

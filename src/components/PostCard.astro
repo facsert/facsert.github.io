@@ -1,0 +1,179 @@
+---
+import CoverArt from '@/components/CoverArt.astro';
+import Icon from '@/components/Icon.astro';
+import type { BlogPost } from '@/lib/posts';
+import { getGroupInfo } from '@/lib/taxonomy';
+import { formatDate } from '@/lib/text';
+import { assetUrl, groupUrl, postUrl } from '@/lib/url';
+
+interface Props {
+  post: BlogPost;
+  index?: number;
+  hideExcerpt?: boolean;
+}
+
+const { post, index = 1, hideExcerpt = false } = Astro.props;
+const info = getGroupInfo(post.group);
+const href = postUrl(post.id);
+const cover = assetUrl(post.data.cover);
+---
+
+<article class="post-card" data-tone={info.tone} data-reveal>
+  <a class="post-card__cover" href={href} tabindex="-1" aria-hidden="true">
+    {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <CoverArt group={post.group} variant="card" index={index} />}
+  </a>
+  <div class="post-card__body">
+    <div class="post-card__meta">
+      <a class="post-card__group" href={groupUrl(post.group)}><span></span>{info.name}</a>
+      <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate, 'numeric')}</time>
+    </div>
+    <h3><a href={href}>{post.data.title}</a></h3>
+    {!hideExcerpt && <p>{post.excerpt}</p>}
+    <div class="post-card__foot">
+      <span><Icon name="clock" size={14} /> {post.readingTime} 分钟</span>
+      <span class="post-card__arrow"><Icon name="arrow-up-right" size={16} /></span>
+    </div>
+  </div>
+</article>
+
+<style>
+  .post-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out), border-color 0.3s ease;
+  }
+
+  .post-card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-4px);
+  }
+
+  .post-card__cover {
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 16 / 9.5;
+    color: inherit;
+  }
+
+  .post-card__cover :global(.cover-art),
+  .post-card__cover img {
+    width: 100%;
+    height: 100%;
+    transition: transform 0.65s var(--ease-out);
+  }
+
+  .post-card__cover img {
+    object-fit: cover;
+  }
+
+  .post-card:hover .post-card__cover :global(.cover-art),
+  .post-card:hover .post-card__cover img {
+    transform: scale(1.04);
+  }
+
+  .post-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 22px 24px 22px;
+  }
+
+  .post-card__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+
+  .post-card__group {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--tone-color, var(--accent));
+    font-family: var(--font-sans);
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .post-card__group span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .post-card h3 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 1.28rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.42;
+  }
+
+  .post-card h3 a {
+    color: var(--text);
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .post-card:hover h3 a {
+    color: var(--accent);
+  }
+
+  .post-card p {
+    display: -webkit-box;
+    margin: 12px 0 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+    line-height: 1.75;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .post-card__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: auto;
+    padding-top: 20px;
+    color: var(--text-tertiary);
+    font-size: 0.8rem;
+  }
+
+  .post-card__foot > span:first-child {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .post-card__arrow {
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    color: var(--text);
+    transition: color 0.25s ease, background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+  }
+
+  .post-card:hover .post-card__arrow {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+    transform: rotate(45deg);
+  }
+</style>
