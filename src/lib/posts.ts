@@ -1,15 +1,26 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 import { createExcerpt, getReadingStats, stripMarkdown } from '@/lib/text';
-import { getGroupInfo, getToneFor, tagToSlug, type GroupInfo } from '@/lib/taxonomy';
+import {
+  getFolderInfo,
+  getGroupInfo,
+  getToneFor,
+  tagToSlug,
+  type FolderInfo,
+  type GroupInfo,
+} from '@/lib/taxonomy';
+import { folderAnchor, withBase } from '@/lib/url';
 import type { GroupTone } from '@/config/taxonomy';
 
 export type PostEntry = CollectionEntry<'posts'>;
 
 export interface BlogPost extends PostEntry {
   group: string;
+  folder: string;
   readingTime: number;
   wordCount: number;
   excerpt: string;
+  /** 正文第一张真实图片的地址，用作列表缩略图；没有时回退到生成封面 */
+  thumbnail?: string;
 }
 
 export interface TagSummary {
@@ -23,8 +34,21 @@ export interface TagSummary {
 export interface GroupSummary {
   slug: string;
   info: GroupInfo;
+  /** 该分组下按路径排序的第一个文件夹，用于「查看分类」直达 */
+  primaryFolder: string;
   count: number;
   latest: BlogPost;
+  posts: BlogPost[];
+}
+
+export interface FolderSummary {
+  folder: string;
+  anchor: string;
+  info: FolderInfo;
+  count: number;
+  /** 该文件夹内按发布时间最新的文章 */
+  latest: BlogPost;
+  /** 按文件名排序的文章列表 */
   posts: BlogPost[];
 }
 
@@ -55,14 +79,103 @@ export function getGroupFromId(id: string): string {
   return segments.length > 1 ? segments[0] : 'uncategorized';
 }
 
+/** 文章所在文件夹：git/rebase.md -> git；frontend/CSS/a.md -> frontend/CSS；根目录文章 -> '' */
+export function getFolderFromId(id: string): string {
+  const normalized = id.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  const index = normalized.lastIndexOf('/');
+  return index === -1 ? '' : normalized.slice(0, index);
+}
+
+/** 文章文件名（带扩展名）：git/git-3-rebase.md -> git-3-rebase.md */
+export function getPostFileName(id: string): string {
+  const normalized = id.replace(/\\/g, '/');
+  return normalized.slice(normalized.lastIndexOf('/') + 1);
+}
+
+const fileNameCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const folderCollator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/** 同目录内按博客文件名排序（数字按数值大小，如 git-2 在 git-10 之前） */
+export function sortByFileName(a: BlogPost, b: BlogPost): number {
+  return fileNameCollator.compare(getPostFileName(a.id), getPostFileName(b.id)) || a.id.localeCompare(b.id);
+}
+
+/**
+ * 博客正文中引用的图片资源（以 ?url 形式原样引入）。
+ * 文章没有显式 cover 时，用正文第一张真实图片作为列表缩略图，
+ * 让缩略图与文章内容相关，而不是所有文章共用抽象封面。
+ */
+const postImageUrls = import.meta.glob<string>('/src/content/posts/**/*.{png,jpg,jpeg,webp,avif,gif}', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+const markdownImage = /!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+["'][^)]*["'])?\s*\)/;
+
+/** 去掉围栏代码块、行内代码与 HTML 注释，避免把示例语法误认成图片 */
+function stripCodeFromMarkdown(body: string): string {
+  const lines: string[] = [];
+  let fence: { char: string; length: number } | undefined;
+  for (const line of body.split(/\r?\n/)) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fence) {
+      if (marker && marker[1][0] === fence.char && marker[1].length >= fence.length) fence = undefined;
+      lines.push('');
+      continue;
+    }
+    if (marker) {
+      fence = { char: marker[1][0], length: marker[1].length };
+      lines.push('');
+      continue;
+    }
+    lines.push(line);
+  }
+  return lines
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/`[^`\n]*`/g, '');
+}
+
+function normalizeRelativePath(path: string): string {
+  const segments: string[] = [];
+  for (const segment of path.split('/')) {
+    if (!segment || segment === '.') continue;
+    if (segment === '..') segments.pop();
+    else segments.push(segment);
+  }
+  return segments.join('/');
+}
+
+/** 文章正文第一张可用的图片地址；相对路径以文章所在目录为基准 */
+export function getPostThumbnail(entry: Pick<PostEntry, 'id' | 'body'>): string | undefined {
+  if (!entry.body) return undefined;
+  const match = markdownImage.exec(stripCodeFromMarkdown(entry.body));
+  if (!match) return undefined;
+  let src = match[1].trim();
+  if (!src) return undefined;
+  if (/^(?:https?:)?\/\//i.test(src) || src.startsWith('data:')) return src;
+  try {
+    src = decodeURIComponent(src);
+  } catch {
+    // 保留原始写法，交给下面的路径匹配
+  }
+  if (src.startsWith('/')) return withBase(src);
+  const dir = entry.id.replace(/\\/g, '/').split('/').slice(0, -1).join('/');
+  const key = `/src/content/posts/${normalizeRelativePath(`${dir}/${src}`)}`;
+  return postImageUrls[key];
+}
+
 function enrichPost(entry: PostEntry): BlogPost {
   const stats = getReadingStats(entry.body ?? '');
   return {
     ...entry,
     group: getGroupFromId(entry.id),
+    folder: getFolderFromId(entry.id),
     readingTime: stats.minutes,
     wordCount: stats.words,
     excerpt: entry.data.description?.trim() || createExcerpt(entry.body ?? ''),
+    thumbnail: getPostThumbnail(entry),
   };
 }
 
@@ -99,15 +212,47 @@ export function getGroupSummaries(posts: BlogPost[]): GroupSummary[] {
   return [...map.entries()]
     .map(([slug, groupPosts]) => {
       const sorted = [...groupPosts].sort(sortByDateDesc);
+      const folders = [...new Set(sorted.map((post) => post.folder))].sort((a, b) => folderCollator.compare(a, b));
       return {
         slug,
         info: getGroupInfo(slug),
+        primaryFolder: folders.find((folder) => folder === slug) ?? folders[0] ?? slug,
         count: sorted.length,
         latest: sorted[0],
         posts: sorted,
       };
     })
     .sort((a, b) => b.count - a.count || a.info.name.localeCompare(b.info.name, 'zh-CN'));
+}
+
+/** 以文章实际所在文件夹为粒度分组，文件夹按路径升序，组内文章按文件名升序 */
+export function getFolderSummaries(posts: BlogPost[]): FolderSummary[] {
+  const map = new Map<string, BlogPost[]>();
+  for (const post of posts) {
+    const list = map.get(post.folder) ?? [];
+    list.push(post);
+    map.set(post.folder, list);
+  }
+
+  return [...map.entries()]
+    .map(([folder, folderPosts]) => {
+      const sorted = [...folderPosts].sort(sortByFileName);
+      const latest = [...folderPosts].sort(sortByDateDesc)[0];
+      return {
+        folder,
+        anchor: folderAnchor(folder),
+        info: getFolderInfo(folder),
+        count: sorted.length,
+        latest,
+        posts: sorted,
+      };
+    })
+    .sort((a, b) => {
+      if (a.folder === b.folder) return 0;
+      if (!a.folder) return 1;
+      if (!b.folder) return -1;
+      return folderCollator.compare(a.folder, b.folder);
+    });
 }
 
 export function getTagSummaries(posts: BlogPost[]): TagSummary[] {
@@ -155,12 +300,13 @@ export function getRelatedPosts(post: BlogPost, all: BlogPost[], limit = 3): Blo
 export function getAdjacentPosts(
   post: BlogPost,
   posts: BlogPost[]
-): { newer?: BlogPost; older?: BlogPost } {
-  const index = posts.findIndex((item) => item.id === post.id);
+): { prev?: BlogPost; next?: BlogPost } {
+  const folderPosts = posts.filter((item) => item.folder === post.folder).sort(sortByFileName);
+  const index = folderPosts.findIndex((item) => item.id === post.id);
   if (index === -1) return {};
   return {
-    newer: index > 0 ? posts[index - 1] : undefined,
-    older: index < posts.length - 1 ? posts[index + 1] : undefined,
+    prev: index > 0 ? folderPosts[index - 1] : undefined,
+    next: index < folderPosts.length - 1 ? folderPosts[index + 1] : undefined,
   };
 }
 
@@ -195,4 +341,4 @@ export function buildArchive(posts: BlogPost[]): ArchiveYear[] {
     });
 }
 
-export { getGroupInfo, getToneFor, tagToSlug, stripMarkdown, type GroupTone };
+export { getFolderInfo, getGroupInfo, getToneFor, tagToSlug, stripMarkdown, type GroupTone };

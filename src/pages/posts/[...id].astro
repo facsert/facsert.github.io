@@ -1,7 +1,7 @@
 ---
 import { render } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import CoverArt from '@/components/CoverArt.astro';
+import FolderSidebar from '@/components/FolderSidebar.astro';
 import Icon from '@/components/Icon.astro';
 import PostCard from '@/components/PostCard.astro';
 import SectionHeading from '@/components/SectionHeading.astro';
@@ -9,12 +9,14 @@ import { siteConfig } from '@/config/site';
 import {
   getAllPosts,
   getAdjacentPosts,
+  getFolderSummaries,
+  getPostFileName,
   getRelatedPosts,
   type BlogPost,
 } from '@/lib/posts';
-import { getGroupInfo, tagToSlug } from '@/lib/taxonomy';
+import { getFolderInfo, tagToSlug } from '@/lib/taxonomy';
 import { formatDate } from '@/lib/text';
-import { assetUrl, encodePath, groupUrl, postUrl, tagUrl, withBase } from '@/lib/url';
+import { assetUrl, encodePath, folderUrl, postUrl, tagUrl, withBase } from '@/lib/url';
 
 export async function getStaticPaths() {
   const posts = await getAllPosts();
@@ -31,9 +33,11 @@ interface Props {
 
 const { post, allPosts } = Astro.props;
 const { Content, headings } = await render(post);
-const { group, data } = post;
-const groupInfo = getGroupInfo(group);
-const groupTone = groupInfo.tone;
+const { data } = post;
+const folders = getFolderSummaries(allPosts);
+const folderInfo = getFolderInfo(post.folder);
+const groupTone = folderInfo.tone;
+const folderHref = folderUrl(post.folder);
 const tocHeadings = headings
   .filter((heading) => heading.depth === 2 || heading.depth === 3)
   .map((heading) => ({
@@ -42,11 +46,10 @@ const tocHeadings = headings
     text: heading.text.replace(/\s*#\s*$/, '').trim(),
   }));
 const related = getRelatedPosts(post, allPosts, 3);
-const { newer, older } = getAdjacentPosts(post, allPosts);
+const { prev, next } = getAdjacentPosts(post, allPosts);
 const updated =
   data.updatedDate && data.updatedDate.getTime() > data.pubDate.getTime() ? data.updatedDate : undefined;
-const hasCover = Boolean(data.cover);
-const coverSrc = data.cover ? assetUrl(data.cover) : undefined;
+const coverSrc = data.cover ? assetUrl(data.cover) : post.thumbnail;
 
 const canonical = new URL(Astro.url.pathname, Astro.site ?? new URL(siteConfig.github));
 const coverUrl = new URL(coverSrc ?? withBase('/og-default.png'), canonical.origin).toString();
@@ -61,7 +64,7 @@ const jsonLd = {
   datePublished: data.pubDate.toISOString(),
   dateModified: (updated ?? data.pubDate).toISOString(),
   inLanguage: 'zh-CN',
-  articleSection: groupInfo.name,
+  articleSection: folderInfo.name,
   keywords: data.tags.join(', '),
   wordCount: post.wordCount,
   timeRequired: `PT${post.readingTime}M`,
@@ -91,21 +94,22 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
     <span data-reading-progress></span>
   </div>
 
-  <article class="post" data-article data-tone={groupTone}>
+  <div class="post-shell">
+    <article class="post" data-article data-tone={groupTone}>
     <header class="post-header">
-      <div class="container post-header__inner">
+      <div class="post-header__inner">
         <nav class="post-breadcrumb" aria-label="面包屑导航">
           <a href={withBase('/')}>首页</a>
           <Icon name="chevron-right" size={13} />
-          <a href={withBase('/groups/')}>分组</a>
+          <a href={withBase('/categories/')}>分类</a>
           <Icon name="chevron-right" size={13} />
-          <a href={groupUrl(group)}>{groupInfo.name}</a>
+          <a href={folderHref}>{folderInfo.name}</a>
         </nav>
 
         <div class="post-header__meta">
-          <a class="post-group" href={groupUrl(group)}>
-            <Icon name={groupInfo.icon} size={14} />
-            {groupInfo.name}
+          <a class="post-group" href={folderHref}>
+            <Icon name={folderInfo.icon} size={14} />
+            {folderInfo.name}
           </a>
           <span class="post-meta-item">
             <Icon name="calendar" size={15} />
@@ -149,17 +153,7 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
       </div>
     </header>
 
-    <div class="container">
-      <figure class="post-cover" data-reveal>
-        {hasCover && coverSrc ? (
-          <img src={coverSrc} alt={data.title} loading="eager" decoding="async" />
-        ) : (
-          <CoverArt group={group} variant="wide" index={1} />
-        )}
-      </figure>
-    </div>
-
-    <div class="container post-layout">
+    <div class="post-layout">
       <div class="post-main">
         {tocHeadings.length > 0 && (
           <details class="toc-mobile">
@@ -223,26 +217,37 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
           </div>
         </footer>
 
-        {(newer || older) && (
-          <nav class="post-nav" aria-label="上一篇与下一篇">
-            {newer ? (
-              <a class="post-nav__item post-nav__item--newer" href={postUrl(newer.id)}>
+        {(prev || next) && (
+          <nav class="post-nav" aria-label="同目录上一篇与下一篇">
+            <div class="post-nav__head">
+              <span class="post-nav__head-title">
+                <Icon name="folder" size={14} />
+                同目录推荐 · 按文件名排序
+              </span>
+              <span class="post-nav__head-path">{folderInfo.name} / {getPostFileName(post.id)}</span>
+            </div>
+
+            {prev ? (
+              <a class="post-nav__item post-nav__item--newer" href={postUrl(prev.id)}>
                 <span class="post-nav__dir"><Icon name="arrow-left" size={15} /> 上一篇</span>
-                <strong>{newer.data.title}</strong>
+                <span class="post-nav__file">{getPostFileName(prev.id)}</span>
+                <strong>{prev.data.title}</strong>
               </a>
             ) : (
               <span class="post-nav__item post-nav__item--empty">
-                <span class="post-nav__dir">已经是第一篇</span>
+                <span class="post-nav__dir">已经是该目录的第一篇</span>
               </span>
             )}
-            {older ? (
-              <a class="post-nav__item post-nav__item--older" href={postUrl(older.id)}>
+
+            {next ? (
+              <a class="post-nav__item post-nav__item--older" href={postUrl(next.id)}>
                 <span class="post-nav__dir">下一篇 <Icon name="arrow-right" size={15} /></span>
-                <strong>{older.data.title}</strong>
+                <span class="post-nav__file">{getPostFileName(next.id)}</span>
+                <strong>{next.data.title}</strong>
               </a>
             ) : (
               <span class="post-nav__item post-nav__item--empty post-nav__item--older">
-                <span class="post-nav__dir">已经是最新一篇</span>
+                <span class="post-nav__dir">已经是该目录的最后一篇</span>
               </span>
             )}
           </nav>
@@ -274,7 +279,12 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
         </div>
       </aside>
     </div>
-  </article>
+    </article>
+
+    <div class="post-sidebar">
+      <FolderSidebar folders={folders} totalPosts={allPosts.length} currentPostId={post.id} />
+    </div>
+  </div>
 
   {related.length > 0 && (
     <section class="related" aria-labelledby="related-title">
@@ -284,7 +294,7 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
           eyebrow="KEEP READING"
           title="延伸阅读"
           accent="也许你会喜欢"
-          description="根据标签和分组为你挑选的相关文章。"
+          description="根据标签和目录为你挑选的相关文章。"
         />
         <div class="related-grid">
           {related.map((item, index) => (
@@ -358,13 +368,44 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
     transition: transform 0.08s linear;
   }
 
-  .post {
+  .post-shell {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    grid-template-areas:
+      'sidebar header'
+      'sidebar main';
+    column-gap: clamp(20px, 2.4vw, 32px);
+    align-items: start;
+    /* 左侧与全站 .container 对齐（分类页侧栏同一条对齐线），右侧用更宽的版面容纳正文目录 */
+    width: min(
+      calc(100% - var(--gutter) - max(var(--gutter), (100% - var(--container)) / 2)),
+      1400px
+    );
+    margin-left: max(var(--gutter), calc((100% - var(--container)) / 2));
+    margin-right: auto;
+    padding-top: clamp(24px, 3.4vw, 40px);
     padding-bottom: clamp(56px, 7vw, 84px);
   }
 
+  /*
+   * 让文章头部和正文成为 .post-shell 的网格项，与左侧目录栏共用同一网格：
+   * 桌面端 侧栏 | 文章，移动端可重排为 标题 → 目录 → 正文。
+   * 文章自身的进度、目录等脚本不依赖 article 的盒子尺寸。
+   */
+  .post {
+    display: contents;
+  }
+
+  .post-sidebar {
+    grid-area: sidebar;
+    min-width: 0;
+    align-self: stretch;
+  }
+
   .post-header {
+    grid-area: header;
     position: relative;
-    padding: clamp(34px, 5.4vw, 64px) 0 clamp(28px, 4vw, 40px);
+    padding: 0 0 clamp(18px, 2.6vw, 28px);
     overflow: hidden;
   }
 
@@ -383,7 +424,6 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
   .post-header__inner {
     position: relative;
     z-index: 1;
-    max-width: 980px;
   }
 
   .post-breadcrumb {
@@ -511,29 +551,14 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
     gap: 8px;
   }
 
-  .post-cover {
-    margin: 0;
-    overflow: hidden;
-    border-radius: var(--radius-xl);
-    background: var(--bg-muted);
-    box-shadow: var(--shadow-md);
-    aspect-ratio: 16 / 7;
-  }
-
-  .post-cover img,
-  .post-cover :global(.cover-art) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
   .post-layout {
+    grid-area: main;
     display: grid;
-    grid-template-columns: minmax(0, 800px) 250px;
+    grid-template-columns: minmax(0, 800px) 208px;
     justify-content: space-between;
-    gap: clamp(28px, 4vw, 56px);
+    gap: clamp(24px, 2.6vw, 40px);
     align-items: start;
-    padding-top: clamp(38px, 5vw, 58px);
+    padding-top: clamp(20px, 2.8vw, 30px);
   }
 
   .post-main {
@@ -796,6 +821,51 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
     margin-top: 34px;
   }
 
+  .post-nav__head {
+    display: flex;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 14px;
+    margin-bottom: -2px;
+  }
+
+  .post-nav__head-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+  }
+
+  .post-nav__head-title :global(.icon) {
+    color: var(--tone-color, var(--accent));
+  }
+
+  .post-nav__head-path {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .post-nav__file {
+    overflow: hidden;
+    max-width: 100%;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .post-nav__item {
     display: flex;
     flex-direction: column;
@@ -924,10 +994,10 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
     font-weight: 600;
   }
 
-  @media (max-width: 1080px) {
+  @media (max-width: 1340px) {
     .post-layout {
-      grid-template-columns: minmax(0, 1fr);
-      max-width: 860px;
+      grid-template-columns: minmax(0, 800px);
+      justify-content: start;
     }
 
     .post-aside {
@@ -939,22 +1009,27 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
     }
   }
 
-  @media (max-width: 860px) {
-    .post-cover {
-      aspect-ratio: 16 / 8.6;
-      border-radius: var(--radius-lg);
+  @media (max-width: 960px) {
+    .post-shell {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'header'
+        'sidebar'
+        'main';
     }
 
+    .post-sidebar {
+      margin-bottom: clamp(14px, 3.4vw, 22px);
+    }
+  }
+
+  @media (max-width: 860px) {
     .related-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
   @media (max-width: 580px) {
-    .post-header {
-      padding-top: 28px;
-    }
-
     .post-breadcrumb {
       margin-bottom: 18px;
     }
@@ -968,14 +1043,8 @@ const hasGiscus = Boolean(siteConfig.giscus.repo && siteConfig.giscus.repoId);
       font-size: 0.96rem;
     }
 
-    .post-cover {
-      aspect-ratio: 16 / 10.5;
-      margin-inline: calc(var(--gutter) * -0.25);
-      border-radius: var(--radius-md);
-    }
-
     .post-layout {
-      padding-top: 30px;
+      padding-top: 18px;
     }
 
     .post-nav {

@@ -4,7 +4,7 @@ import Icon from '@/components/Icon.astro';
 import { siteConfig, socialLinks } from '@/config/site';
 import { getAllPosts, getGroupSummaries, getTagSummaries } from '@/lib/posts';
 import { formatCount } from '@/lib/text';
-import { postUrl, withBase } from '@/lib/url';
+import { folderUrl, postUrl, withBase } from '@/lib/url';
 
 const posts = await getAllPosts();
 const groups = getGroupSummaries(posts);
@@ -110,7 +110,7 @@ const stack = [
             <p class="about-card__intro">目前的内容主要围绕这几个方向展开，点击任意一个分组可以查看对应的文章。</p>
             <div class="about-topics">
               {groups.map((group) => (
-                <a class="about-topic" href={withBase(`/groups/${encodeURIComponent(group.slug)}/`)} data-tone={group.info.tone}>
+                <a class="about-topic" href={folderUrl(group.primaryFolder)} data-tone={group.info.tone}>
                   <span class="about-topic__icon"><Icon name={group.info.icon} size={19} /></span>
                   <span class="about-topic__body">
                     <strong>{group.info.name}</strong>

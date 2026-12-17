@@ -39,9 +39,16 @@ function initReadingProgress(): void {
   if (!article || !bar) return;
 
   const update = () => {
-    const rect = article.getBoundingClientRect();
-    const articleTop = window.scrollY + rect.top;
-    const total = article.offsetHeight - window.innerHeight;
+    // 详情页用 display: contents 让头部、正文与侧栏共享网格，
+    // 此时 article 自身没有盒子，改为取子元素范围的并集来计算进度。
+    const rects = Array.from(article.children)
+      .map((child) => child.getBoundingClientRect())
+      .filter((rect) => rect.height > 0);
+    if (rects.length === 0) return;
+    const top = Math.min(...rects.map((rect) => rect.top));
+    const bottom = Math.max(...rects.map((rect) => rect.bottom));
+    const articleTop = window.scrollY + top;
+    const total = bottom - top - window.innerHeight;
     const progress = total > 0 ? (window.scrollY - articleTop) / total : window.scrollY > articleTop ? 1 : 0;
     bar.style.transform = `scaleX(${Math.min(1, Math.max(0, progress))})`;
   };

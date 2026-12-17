@@ -24,7 +24,7 @@ const yearRange = years.length > 1 ? `${years[years.length - 1]} — ${years[0]}
       <p class="eyebrow">ARCHIVE · ALL NOTES</p>
       <h1>时间<em>归档</em></h1>
       <p class="page-hero__lead">
-        所有文章按发布时间从新到旧排列。时间不会说话，但写下的每一行字，都在替它留下痕迹。
+        所有文章按发布时间从新到旧排列，每页可切换显示 5 / 10 / 15 篇。时间不会说话，但写下的每一行字，都在替它留下痕迹。
       </p>
       <div class="page-hero__meta">
         <span><Icon name="book-open" size={15} />共 {posts.length} 篇文章</span>
@@ -50,7 +50,7 @@ const yearRange = years.length > 1 ? `${years[years.length - 1]} — ${years[0]}
               按发布时间倒序
             </span>
           </div>
-          <ArchiveTimeline posts={posts} showYearNav />
+          <ArchiveTimeline posts={posts} showYearNav pageSize={10} pageSizes={[5, 10, 15]} />
         </div>
       ) : (
         <div class="empty-state">

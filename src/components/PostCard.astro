@@ -2,9 +2,9 @@
 import CoverArt from '@/components/CoverArt.astro';
 import Icon from '@/components/Icon.astro';
 import type { BlogPost } from '@/lib/posts';
-import { getGroupInfo } from '@/lib/taxonomy';
+import { getFolderInfo } from '@/lib/taxonomy';
 import { formatDate } from '@/lib/text';
-import { assetUrl, groupUrl, postUrl } from '@/lib/url';
+import { assetUrl, folderUrl, postUrl } from '@/lib/url';
 
 interface Props {
   post: BlogPost;
@@ -13,9 +13,9 @@ interface Props {
 }
 
 const { post, index = 1, hideExcerpt = false } = Astro.props;
-const info = getGroupInfo(post.group);
+const info = getFolderInfo(post.folder);
 const href = postUrl(post.id);
-const cover = assetUrl(post.data.cover);
+const cover = assetUrl(post.data.cover) ?? post.thumbnail;
 ---
 
 <article class="post-card" data-tone={info.tone} data-reveal>
@@ -24,7 +24,7 @@ const cover = assetUrl(post.data.cover);
   </a>
   <div class="post-card__body">
     <div class="post-card__meta">
-      <a class="post-card__group" href={groupUrl(post.group)}><span></span>{info.name}</a>
+      <a class="post-card__group" href={folderUrl(post.folder)}><span></span>{info.name}</a>
       <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate, 'numeric')}</time>
     </div>
     <h3><a href={href}>{post.data.title}</a></h3>
@@ -51,13 +51,13 @@ const cover = assetUrl(post.data.cover);
   .post-card:hover {
     border-color: var(--border-strong);
     box-shadow: var(--shadow-md);
-    transform: translateY(-4px);
+    transform: translateY(-3px);
   }
 
   .post-card__cover {
     display: block;
     overflow: hidden;
-    aspect-ratio: 16 / 9.5;
+    aspect-ratio: 16 / 7.5;
     color: inherit;
   }
 
@@ -81,7 +81,7 @@ const cover = assetUrl(post.data.cover);
     display: flex;
     flex: 1;
     flex-direction: column;
-    padding: 22px 24px 22px;
+    padding: 15px 18px 15px;
   }
 
   .post-card__meta {
@@ -89,10 +89,10 @@ const cover = assetUrl(post.data.cover);
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     color: var(--text-tertiary);
     font-family: var(--font-mono);
-    font-size: 0.72rem;
+    font-size: 0.68rem;
   }
 
   .post-card__group {
@@ -101,7 +101,7 @@ const cover = assetUrl(post.data.cover);
     gap: 7px;
     color: var(--tone-color, var(--accent));
     font-family: var(--font-sans);
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     font-weight: 600;
     text-decoration: none;
   }
@@ -116,7 +116,7 @@ const cover = assetUrl(post.data.cover);
   .post-card h3 {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: 1.28rem;
+    font-size: 1.06rem;
     font-weight: 700;
     letter-spacing: -0.01em;
     line-height: 1.42;
@@ -134,13 +134,13 @@ const cover = assetUrl(post.data.cover);
 
   .post-card p {
     display: -webkit-box;
-    margin: 12px 0 0;
+    margin: 7px 0 0;
     overflow: hidden;
     color: var(--text-secondary);
-    font-size: 0.92rem;
-    line-height: 1.75;
+    font-size: 0.86rem;
+    line-height: 1.65;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 1;
   }
 
   .post-card__foot {
@@ -148,9 +148,9 @@ const cover = assetUrl(post.data.cover);
     align-items: center;
     justify-content: space-between;
     margin-top: auto;
-    padding-top: 20px;
+    padding-top: 11px;
     color: var(--text-tertiary);
-    font-size: 0.8rem;
+    font-size: 0.76rem;
   }
 
   .post-card__foot > span:first-child {
@@ -161,8 +161,8 @@ const cover = assetUrl(post.data.cover);
 
   .post-card__arrow {
     display: grid;
-    width: 30px;
-    height: 30px;
+    width: 26px;
+    height: 26px;
     place-items: center;
     border: 1px solid var(--border);
     border-radius: 50%;

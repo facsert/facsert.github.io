@@ -1,0 +1,60 @@
+---
+import PagerBar from '@/components/PagerBar.astro';
+import PostRow from '@/components/PostRow.astro';
+import type { BlogPost } from '@/lib/posts';
+
+interface Props {
+  posts: BlogPost[];
+  pageSizes?: number[];
+  defaultPageSize?: number;
+  ariaLabel?: string;
+}
+
+const { posts, pageSizes = [5, 10, 15], defaultPageSize = 10, ariaLabel = '文章列表分页' } = Astro.props;
+
+const validSizes = [...new Set(pageSizes.filter((size) => Number.isInteger(size) && size > 0))].sort((a, b) => a - b);
+const sizes = validSizes.length > 0 ? validSizes : [5, 10, 15];
+const initialSize = sizes.includes(defaultPageSize) ? defaultPageSize : sizes[Math.min(1, sizes.length - 1)];
+---
+
+<div
+  class="paginated"
+  data-paginated
+  data-default-page-size={initialSize}
+  data-page-sizes={sizes.join(',')}
+>
+  <PagerBar total={posts.length} sizes={sizes} initialSize={initialSize} variant="top" />
+
+  {posts.length > 0 ? (
+    <div class="paginated__list">
+      {posts.map((post, index) => (
+        <div class="paginated__item" data-pager-item hidden={index >= initialSize}>
+          <PostRow post={post} index={index + 1} />
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p class="paginated__empty">这里还没有文章。</p>
+  )}
+
+  <PagerBar total={posts.length} sizes={sizes} initialSize={initialSize} ariaLabel={ariaLabel} variant="bottom" />
+</div>
+
+<style>
+  .paginated {
+    min-width: 0;
+    scroll-margin-top: calc(var(--header-height) + 24px);
+  }
+
+  .paginated__list {
+    min-width: 0;
+  }
+
+  .paginated__empty {
+    margin: 0;
+    padding: 26px 0;
+    color: var(--text-tertiary);
+    font-size: 0.88rem;
+    text-align: center;
+  }
+</style>

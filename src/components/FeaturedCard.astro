@@ -2,9 +2,9 @@
 import CoverArt from '@/components/CoverArt.astro';
 import Icon from '@/components/Icon.astro';
 import type { BlogPost } from '@/lib/posts';
-import { getGroupInfo } from '@/lib/taxonomy';
+import { getFolderInfo } from '@/lib/taxonomy';
 import { formatDate } from '@/lib/text';
-import { assetUrl, groupUrl, postUrl } from '@/lib/url';
+import { assetUrl, folderUrl, postUrl } from '@/lib/url';
 
 interface Props {
   post: BlogPost;
@@ -13,9 +13,9 @@ interface Props {
 }
 
 const { post, size = 'mini', index = 1 } = Astro.props;
-const info = getGroupInfo(post.group);
+const info = getFolderInfo(post.folder);
 const href = postUrl(post.id);
-const cover = assetUrl(post.data.cover);
+const cover = assetUrl(post.data.cover) ?? post.thumbnail;
 ---
 
 <article class:list={['featured-card', `featured-card--${size}`]} data-tone={info.tone} data-reveal>
@@ -30,7 +30,7 @@ const cover = assetUrl(post.data.cover);
 
   <div class="featured-card__body">
     <div class="featured-card__meta">
-      <a href={groupUrl(post.group)} class="featured-card__group">
+      <a href={folderUrl(post.folder)} class="featured-card__group">
         <span></span>{info.name}
       </a>
       <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate)}</time>
@@ -60,7 +60,7 @@ const cover = assetUrl(post.data.cover);
   .featured-card:hover {
     border-color: var(--border-strong);
     box-shadow: var(--shadow-md);
-    transform: translateY(-4px);
+    transform: translateY(-3px);
   }
 
   .featured-card__cover {
@@ -71,11 +71,11 @@ const cover = assetUrl(post.data.cover);
   }
 
   .featured-card--large .featured-card__cover {
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 16 / 7.4;
   }
 
   .featured-card--mini .featured-card__cover {
-    aspect-ratio: 16 / 8.5;
+    aspect-ratio: 16 / 6.6;
   }
 
   .featured-card__cover :global(img),
@@ -113,21 +113,21 @@ const cover = assetUrl(post.data.cover);
     display: flex;
     flex: 1;
     flex-direction: column;
-    padding: 22px 24px 24px;
+    padding: 16px 20px 18px;
   }
 
   .featured-card--large .featured-card__body {
-    padding: 30px 34px 32px;
+    padding: 20px 26px 22px;
   }
 
   .featured-card__meta {
     display: flex;
     align-items: center;
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     color: var(--text-tertiary);
     font-family: var(--font-mono);
-    font-size: 0.74rem;
+    font-size: 0.7rem;
     letter-spacing: 0.02em;
   }
 
@@ -137,7 +137,7 @@ const cover = assetUrl(post.data.cover);
     gap: 7px;
     color: var(--tone-color, var(--accent));
     font-family: var(--font-sans);
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     font-weight: 600;
     letter-spacing: 0.02em;
     text-decoration: none;
@@ -154,7 +154,7 @@ const cover = assetUrl(post.data.cover);
     margin: 0;
     color: var(--text);
     font-family: var(--font-serif);
-    font-size: 1.28rem;
+    font-size: 1.08rem;
     font-weight: 700;
     letter-spacing: -0.01em;
     line-height: 1.42;
@@ -162,8 +162,8 @@ const cover = assetUrl(post.data.cover);
   }
 
   .featured-card--large h3 {
-    font-size: clamp(1.65rem, 2.7vw, 2.15rem);
-    line-height: 1.3;
+    font-size: clamp(1.3rem, 2vw, 1.62rem);
+    line-height: 1.32;
   }
 
   .featured-card h3 a {
@@ -178,20 +178,20 @@ const cover = assetUrl(post.data.cover);
 
   .featured-card p {
     display: -webkit-box;
-    margin: 12px 0 0;
+    margin: 8px 0 0;
     overflow: hidden;
     color: var(--text-secondary);
-    font-size: 0.94rem;
-    line-height: 1.75;
+    font-size: 0.88rem;
+    line-height: 1.65;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 1;
   }
 
   .featured-card--large p {
     max-width: 580px;
-    margin-top: 14px;
-    font-size: 1rem;
-    -webkit-line-clamp: 3;
+    margin-top: 9px;
+    font-size: 0.9rem;
+    -webkit-line-clamp: 2;
   }
 
   .featured-card__foot {
@@ -200,9 +200,9 @@ const cover = assetUrl(post.data.cover);
     justify-content: space-between;
     gap: 12px;
     margin-top: auto;
-    padding-top: 20px;
+    padding-top: 13px;
     color: var(--text-tertiary);
-    font-size: 0.8rem;
+    font-size: 0.76rem;
   }
 
   .featured-card__foot > span {
@@ -224,11 +224,11 @@ const cover = assetUrl(post.data.cover);
 
   @media (max-width: 640px) {
     .featured-card--large .featured-card__body {
-      padding: 22px 22px 24px;
+      padding: 16px 18px 18px;
     }
 
     .featured-card--large .featured-card__cover {
-      aspect-ratio: 16 / 9.5;
+      aspect-ratio: 16 / 7.8;
     }
   }
 </style>

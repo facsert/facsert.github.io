@@ -6,6 +6,13 @@ export interface GroupInfo extends GroupMeta {
   isCustom: boolean;
 }
 
+export interface FolderInfo extends GroupInfo {
+  /** 规范化后的文件夹路径（相对 src/content/posts，根目录为空字符串） */
+  folder: string;
+  /** 所属的一级分组 */
+  topGroup: string;
+}
+
 function hashString(input: string): number {
   let hash = 0;
   for (let i = 0; i < input.length; i += 1) {
@@ -57,6 +64,36 @@ export function getGroupInfo(slug: string): GroupInfo {
     tone: getToneFor(slug),
     path: slug === 'uncategorized' ? 'src/content/posts/' : `src/content/posts/${slug}/`,
     isCustom: false,
+  };
+}
+
+/** 根据文章所在文件夹推导侧边栏分组信息（沿用一级分组的图标、主题色与简介） */
+export function getFolderInfo(folder: string): FolderInfo {
+  const normalized = folder
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .filter(Boolean)
+    .join('/');
+
+  if (!normalized) {
+    const base = getGroupInfo('uncategorized');
+    return { ...base, folder: '', topGroup: 'uncategorized', slug: 'uncategorized' };
+  }
+
+  const [top, ...rest] = normalized.split('/');
+  const base = getGroupInfo(top);
+  const nested = rest.join(' / ');
+
+  return {
+    ...base,
+    slug: normalized,
+    folder: normalized,
+    topGroup: top,
+    name: nested ? `${base.name} / ${nested}` : base.name,
+    english: nested ? nested.toUpperCase() : base.english,
+    description: nested ? `${base.name}下的「${nested}」目录。` : base.description,
+    path: `src/content/posts/${normalized}/`,
   };
 }
 

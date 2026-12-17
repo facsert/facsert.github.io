@@ -32,6 +32,22 @@ export function groupUrl(group: string): string {
   return withBase(`/groups/${encodeURIComponent(group)}/`);
 }
 
+/** 文件夹在分类页侧边栏的锚点 id，多级目录用 - 连接 */
+export function folderAnchor(folder: string): string {
+  const normalized = folder
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')
+    .filter(Boolean);
+  if (normalized.length === 0) return 'folder-root';
+  return `folder-${normalized.map((segment) => encodeURIComponent(segment)).join('-')}`;
+}
+
+/** 直达分类页对应文件夹分组的链接 */
+export function folderUrl(folder: string): string {
+  return `${withBase('/categories/')}#${folderAnchor(folder)}`;
+}
+
 export function tagUrl(slug: string): string {
   return withBase(`/categories/${encodeURIComponent(slug)}/`);
 }

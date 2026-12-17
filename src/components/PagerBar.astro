@@ -1,0 +1,42 @@
+---
+import Icon from '@/components/Icon.astro';
+
+interface Props {
+  total: number;
+  sizes: number[];
+  initialSize: number;
+  ariaLabel?: string;
+  /** top：数量切换与统计；bottom：页码导航 */
+  variant?: 'top' | 'bottom';
+}
+
+const { total, sizes, initialSize, ariaLabel = '文章列表分页', variant = 'top' } = Astro.props;
+---
+
+{variant === 'top' ? (
+  <div class="pager__bar" data-pager-bar>
+    <span class="pager__summary" data-pager-summary aria-live="polite">共 {total} 篇</span>
+    <div class="pager__sizes" role="group" aria-label="每页显示数量">
+      <span class="pager__label">每页</span>
+      {sizes.map((size) => (
+        <button
+          type="button"
+          class="pager__size"
+          data-pager-size={size}
+          aria-pressed={size === initialSize ? 'true' : 'false'}
+        >{size}</button>
+      ))}
+      <span class="pager__label">篇</span>
+    </div>
+  </div>
+) : (
+  <nav class="pager__nav" data-pager-nav aria-label={ariaLabel} hidden>
+    <button type="button" class="pager__btn" data-pager-prev aria-label="上一页">
+      <Icon name="arrow-left" size={15} />
+    </button>
+    <div class="pager__pages" data-pager-numbers></div>
+    <button type="button" class="pager__btn" data-pager-next aria-label="下一页">
+      <Icon name="arrow-right" size={15} />
+    </button>
+  </nav>
+)}

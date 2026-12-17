@@ -39,7 +39,6 @@ export const siteConfig = {
   rss: true,
   nav: [
     { label: '首页', href: '/' },
-    { label: '分组', href: '/groups/' },
     { label: '分类', href: '/categories/' },
     { label: '归档', href: '/archives/' },
     { label: '关于', href: '/about/' },

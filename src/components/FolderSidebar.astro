@@ -1,0 +1,424 @@
+---
+import Icon from '@/components/Icon.astro';
+import { getPostFileName, type FolderSummary } from '@/lib/posts';
+import { postUrl, withBase } from '@/lib/url';
+
+interface Props {
+  folders: FolderSummary[];
+  totalPosts: number;
+  /** 当前正在阅读的文章 id；传入后会在侧栏高亮并展开所在文件夹 */
+  currentPostId?: string;
+}
+
+const { folders, totalPosts, currentPostId } = Astro.props;
+const currentFolder = currentPostId
+  ? folders.find((folder) => folder.posts.some((post) => post.id === currentPostId))
+  : undefined;
+---
+
+<aside class="folder-nav" aria-label="按文件夹浏览文章" data-folder-nav>
+  <div class="folder-nav__head">
+    <span class="folder-nav__title"><Icon name="folder" size={16} /> 文章目录</span>
+    <div class="folder-nav__actions">
+      <button type="button" data-folders-expand>展开全部</button>
+      <button type="button" data-folders-collapse>收起全部</button>
+    </div>
+  </div>
+  <p class="folder-nav__hint">{folders.length} 个文件夹 · 组内按文件名排序</p>
+
+  <a
+    class:list={['folder-nav__all', currentPostId && 'folder-nav__all--quiet']}
+    href={`${withBase('/categories/')}#all-posts`}
+    aria-current={currentPostId ? undefined : 'true'}
+  >
+    <Icon name="layers" size={15} />
+    <span>全部文章</span>
+    <small>{totalPosts}</small>
+  </a>
+
+  <div class="folder-nav__list">
+    {folders.map((folder) => (
+      <details
+        class:list={['folder-group', currentFolder?.folder === folder.folder && 'is-current']}
+        id={folder.anchor}
+        data-tone={folder.info.tone}
+        data-folder
+        open={currentFolder?.folder === folder.folder || undefined}
+      >
+        <summary class="folder-group__summary">
+          <span class="folder-group__chevron"><Icon name="chevron-right" size={13} /></span>
+          <span class="folder-group__icon"><Icon name={folder.info.icon} size={14} /></span>
+          <span class="folder-group__name" title={folder.info.path}>{folder.info.name}</span>
+          <span class="folder-group__count">{folder.count}</span>
+        </summary>
+
+        <ol class="folder-group__posts">
+          {folder.posts.map((post) => (
+            <li>
+              <a
+                href={postUrl(post.id)}
+                title={post.data.title}
+                aria-current={post.id === currentPostId ? 'page' : undefined}
+              >
+                <span class="folder-group__file">{getPostFileName(post.id)}</span>
+                <span class="folder-group__title">{post.data.title}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </details>
+    ))}
+  </div>
+</aside>
+
+<script>
+  const nav = document.querySelector<HTMLElement>('[data-folder-nav]');
+
+  if (nav) {
+    const groups = Array.from(nav.querySelectorAll<HTMLDetailsElement>('[data-folder]'));
+    const currentLink = nav.querySelector<HTMLAnchorElement>('.folder-group__posts a[aria-current="page"]');
+    const currentGroup = currentLink?.closest<HTMLDetailsElement>('[data-folder]');
+
+    // 详情页：先展开当前文章所在目录，再把当前文章滚动到侧栏可视区域
+    if (currentGroup) currentGroup.open = true;
+
+    const openFromHash = (): void => {
+      const raw = window.location.hash.slice(1);
+      if (!raw) return;
+      let id = raw;
+      try {
+        id = decodeURIComponent(raw);
+      } catch {
+        // 非法转义时保留原始 hash
+      }
+
+      const target = groups.find((group) => group.id === id);
+      if (!target) return;
+
+      groups.forEach((group) => group.classList.remove('is-target'));
+      target.open = true;
+      target.classList.add('is-target');
+
+      // 侧栏是独立滚动区域，确保展开的文件夹出现在可视范围内
+      requestAnimationFrame(() => {
+        target.scrollIntoView({ block: 'nearest' });
+      });
+    };
+
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+
+    if (currentLink) {
+      requestAnimationFrame(() => {
+        const list = currentLink.closest<HTMLElement>('.folder-nav__list');
+        if (!list) return;
+        const listRect = list.getBoundingClientRect();
+        const linkRect = currentLink.getBoundingClientRect();
+        // 整个文件夹能放进可视区时，让目录标题和文章一起出现；
+        // 放不下时再退而求其次，把当前文章滚动到侧栏中间。
+        const groupRect = currentGroup?.getBoundingClientRect();
+        if (groupRect && groupRect.height <= list.clientHeight - 8) {
+          list.scrollTop = Math.max(0, groupRect.top - listRect.top + list.scrollTop - 4);
+        } else {
+          const linkTop = linkRect.top - listRect.top + list.scrollTop;
+          list.scrollTop = Math.max(0, linkTop - list.clientHeight / 2 + linkRect.height / 2);
+        }
+      });
+    }
+
+    nav.querySelectorAll<HTMLButtonElement>('[data-folders-expand]').forEach((button) => {
+      button.addEventListener('click', () => {
+        groups.forEach((group) => {
+          group.open = true;
+        });
+      });
+    });
+
+    nav.querySelectorAll<HTMLButtonElement>('[data-folders-collapse]').forEach((button) => {
+      button.addEventListener('click', () => {
+        groups.forEach((group) => {
+          group.open = false;
+          group.classList.remove('is-target');
+        });
+      });
+    });
+  }
+</script>
+
+<style>
+  .folder-nav {
+    position: sticky;
+    top: calc(var(--header-height) + 18px);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - var(--header-height) - 36px);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--bg-elevated);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .folder-nav__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 13px 12px 8px 15px;
+  }
+
+  .folder-nav__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-serif);
+    font-size: 0.98rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .folder-nav__title :global(svg) {
+    color: var(--accent);
+  }
+
+  .folder-nav__actions {
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+  }
+
+  .folder-nav__actions button {
+    padding: 4px 6px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-tertiary);
+    font-family: var(--font-sans);
+    font-size: 0.68rem;
+    cursor: pointer;
+    transition: color 0.18s ease, background 0.18s ease;
+  }
+
+  .folder-nav__actions button:hover {
+    background: var(--bg-muted);
+    color: var(--accent);
+  }
+
+  .folder-nav__hint {
+    margin: 0;
+    padding: 0 15px 9px;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.64rem;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+  }
+
+  .folder-nav__all {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 9px 8px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.79rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.18s ease;
+  }
+
+  .folder-nav__all:hover {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  /* 详情页里“全部文章”并不是当前页，弱化为普通入口，由当前文章行承担高亮 */
+  .folder-nav__all--quiet {
+    background: transparent;
+    color: var(--text-secondary);
+  }
+
+  .folder-nav__all--quiet:hover {
+    background: var(--bg-muted);
+    color: var(--accent);
+  }
+
+  .folder-nav__all small {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 500;
+    opacity: 0.85;
+  }
+
+  .folder-nav__list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 7px 10px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong, var(--border)) transparent;
+  }
+
+  .folder-group {
+    border-radius: 9px;
+  }
+
+  .folder-group + .folder-group {
+    margin-top: 1px;
+  }
+
+  .folder-group__summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+    border-radius: 8px;
+    cursor: pointer;
+    list-style: none;
+    transition: background 0.18s ease;
+  }
+
+  .folder-group__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .folder-group__summary:hover,
+  .folder-group[open] > .folder-group__summary {
+    background: var(--bg-muted);
+  }
+
+  .folder-group__chevron {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--text-tertiary);
+    transition: transform 0.2s ease;
+  }
+
+  .folder-group[open] > .folder-group__summary .folder-group__chevron {
+    transform: rotate(90deg);
+  }
+
+  .folder-group__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    color: var(--tone-color, var(--accent));
+  }
+
+  .folder-group__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.79rem;
+    font-weight: 600;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.18s ease;
+  }
+
+  .folder-group__summary:hover .folder-group__name,
+  .folder-group[open] > .folder-group__summary .folder-group__name {
+    color: var(--text);
+  }
+
+  .folder-group__count {
+    flex: none;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--bg-muted);
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    line-height: 1.5;
+  }
+
+  .folder-group[open] > .folder-group__summary .folder-group__count {
+    background: var(--bg-elevated);
+    color: var(--tone-color, var(--accent));
+  }
+
+  .folder-group__posts {
+    margin: 2px 0 6px 16px;
+    padding: 0 0 0 9px;
+    border-left: 1px dashed var(--border-strong, var(--border));
+    list-style: none;
+  }
+
+  .folder-group__posts li + li {
+    margin-top: 1px;
+  }
+
+  .folder-group__posts a {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px 7px;
+    border-radius: 7px;
+    text-decoration: none;
+    transition: background 0.18s ease;
+  }
+
+  .folder-group__posts a:hover {
+    background: var(--bg-muted);
+  }
+
+  .folder-group__posts a[aria-current='page'] {
+    background: var(--accent-soft);
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+
+  .folder-group__posts a[aria-current='page'] .folder-group__file {
+    color: var(--accent);
+  }
+
+  .folder-group__posts a[aria-current='page'] .folder-group__title {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .folder-group__file {
+    overflow: hidden;
+    color: var(--text-tertiary);
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .folder-group__title {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+    line-height: 1.5;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: color 0.18s ease;
+  }
+
+  .folder-group__posts a:hover .folder-group__title {
+    color: var(--accent);
+  }
+
+  .folder-group.is-target {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+
+  .folder-group.is-target > .folder-group__summary {
+    background: var(--accent-soft);
+  }
+
+  @media (max-width: 960px) {
+    .folder-nav {
+      position: static;
+      max-height: 320px;
+    }
+  }
+</style>

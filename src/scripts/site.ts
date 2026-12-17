@@ -1,3 +1,5 @@
+import { initArchivePagination, initPaginatedLists } from '@/scripts/pagination';
+
 interface SearchDoc {
   title: string;
   description: string;
@@ -483,3 +485,8 @@ if (searchDialog) {
     element.textContent = isMac ? '⌘K' : 'Ctrl K';
   });
 }
+
+/* --------------------------------- 列表分页 -------------------------------- */
+
+initPaginatedLists();
+initArchivePagination();

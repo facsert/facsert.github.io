@@ -3,28 +3,30 @@ import BaseLayout from '@/layouts/BaseLayout.astro';
 import CoverArt from '@/components/CoverArt.astro';
 import FeaturedCard from '@/components/FeaturedCard.astro';
 import Icon from '@/components/Icon.astro';
-import PostRow from '@/components/PostRow.astro';
+import PaginatedPostList from '@/components/PaginatedPostList.astro';
 import SectionHeading from '@/components/SectionHeading.astro';
 import { siteConfig } from '@/config/site';
 import {
   buildArchive,
   getAllPosts,
   getFeaturedPosts,
+  getFolderInfo,
+  getFolderSummaries,
   getGroupSummaries,
   getTagSummaries,
 } from '@/lib/posts';
-import { getGroupInfo } from '@/lib/posts';
 import { formatCount, formatDate } from '@/lib/text';
-import { postUrl, tagUrl, withBase } from '@/lib/url';
+import { assetUrl, folderUrl, postUrl, tagUrl, withBase } from '@/lib/url';
 
 const posts = await getAllPosts();
 const featured = getFeaturedPosts(posts, 3);
 const [leadPost, ...miniPosts] = featured;
 const featuredIds = new Set(featured.map((post) => post.id));
-const latest = posts.filter((post) => !featuredIds.has(post.id)).slice(0, 5);
-const latestPosts = latest.length > 0 ? latest : posts.slice(0, 5);
+const latestCandidates = posts.filter((post) => !featuredIds.has(post.id));
+const latestPosts = latestCandidates.length > 0 ? latestCandidates : posts;
 
 const groupSummaries = getGroupSummaries(posts);
+const folderSummaries = getFolderSummaries(posts);
 const tagSummaries = getTagSummaries(posts);
 const archive = buildArchive(posts);
 const totalWords = posts.reduce((total, post) => total + post.wordCount, 0);
@@ -36,7 +38,8 @@ const archivePreview = archive.slice(0, 2).map((year) => ({
 }));
 
 const spotlight = leadPost ?? latestPosts[0];
-const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
+const spotlightFolder = spotlight ? getFolderInfo(spotlight.folder) : undefined;
+const spotlightCover = spotlight ? assetUrl(spotlight.data.cover) ?? spotlight.thumbnail : undefined;
 ---
 
 <BaseLayout description={siteConfig.description} bodyClass="home-page">
@@ -73,8 +76,8 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
             <dd>{String(posts.length).padStart(2, '0')}</dd>
           </div>
           <div>
-            <dt>分组</dt>
-            <dd>{String(groupSummaries.length).padStart(2, '0')}</dd>
+            <dt>目录</dt>
+            <dd>{String(folderSummaries.length).padStart(2, '0')}</dd>
           </div>
           <div>
             <dt>标签</dt>
@@ -91,7 +94,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
         <span class="hero__ring hero__ring--one" aria-hidden="true"></span>
         <span class="hero__ring hero__ring--two" aria-hidden="true"></span>
 
-        {spotlight && spotlightGroup && (
+        {spotlight && spotlightFolder && (
           <a class="hero-note" href={postUrl(spotlight.id)}>
             <span class="hero-note__tape" aria-hidden="true"></span>
             <span class="hero-note__label">
@@ -99,12 +102,16 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
               <span>{formatDate(spotlight.data.pubDate, 'numeric')}</span>
             </span>
             <span class="hero-note__cover">
-              <CoverArt group={spotlight.group} variant="wide" index={1} />
+              {spotlightCover ? (
+                <img src={spotlightCover} alt="" loading="lazy" decoding="async" />
+              ) : (
+                <CoverArt group={spotlight.group} variant="wide" index={1} />
+              )}
             </span>
             <span class="hero-note__body">
-              <span class="hero-note__group" data-tone={spotlightGroup.tone}>
-                <Icon name={spotlightGroup.icon} size={14} />
-                {spotlightGroup.name}
+              <span class="hero-note__group" data-tone={spotlightFolder.tone}>
+                <Icon name={spotlightFolder.icon} size={14} />
+                {spotlightFolder.name}
               </span>
               <strong class="hero-note__title">{spotlight.data.title}</strong>
               <span class="hero-note__excerpt">{spotlight.excerpt}</span>
@@ -166,19 +173,17 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
     <section class="home-block" aria-labelledby="home-latest">
       <SectionHeading
         id="home-latest"
-        eyebrow="LATEST NOTES"
-        title="最近更新"
-        accent="刚刚写下的"
-        description="按发布时间排列的新文章，记录学习中踩过的坑和想明白的事。"
-        linkText="查看归档"
-        linkHref={withBase('/archives/')}
+          eyebrow="LATEST NOTES"
+          title="最近更新"
+          accent="刚刚写下的"
+          description="按发布时间排列的新文章，记录学习中踩过的坑和想明白的事；每页可切换显示 5 / 10 / 15 篇。"
+          linkText="全部分类"
+          linkHref={`${withBase('/categories/')}#all-posts`}
       />
 
       {latestPosts.length > 0 ? (
         <div class="latest-panel">
-          {latestPosts.map((post, index) => (
-            <PostRow post={post} index={index + 1} />
-          ))}
+          <PaginatedPostList posts={latestPosts} defaultPageSize={5} ariaLabel="最近更新分页" />
         </div>
       ) : (
         <div class="empty-state">
@@ -194,19 +199,20 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
         <SectionHeading
           id="home-groups"
           eyebrow="COLLECTIONS"
-          title="按路径分组"
+          title="按目录分组"
           accent="各自成册"
-          description="文章在 Markdown 目录中的一级文件夹，就是它所属的分组。"
-          linkText="所有分组"
-          linkHref={withBase('/groups/')}
+          description="文章在 Markdown 目录中的一级文件夹，就是它所属的分组；点开任意一组，可在分类页左侧定位到对应文件夹。"
+          linkText="所有分类"
+          linkHref={withBase('/categories/')}
         />
 
         <div class="group-grid">
           {groupsOnHome.map((group, index) => {
             const info = group.info;
+            const href = folderUrl(group.primaryFolder);
             return (
               <article class="group-card" data-tone={info.tone} data-reveal style={`--delay: ${index * 70}ms`}>
-                <a class="group-card__cover" href={withBase(`/groups/${encodeURIComponent(group.slug)}/`)} aria-label={`查看 ${info.name} 分组`}>
+                <a class="group-card__cover" href={href} aria-label={`在分类页查看 ${info.name} 目录`}>
                   <CoverArt group={group.slug} variant="card" index={index + 1} />
                 </a>
                 <div class="group-card__body">
@@ -216,9 +222,9 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
                     </span>
                     <div>
                       <h3>
-                        <a href={withBase(`/groups/${encodeURIComponent(group.slug)}/`)}>{info.name}</a>
+                        <a href={href}>{info.name}</a>
                       </h3>
-                      <p class="group-card__path">src/content/posts/{group.slug}/</p>
+                      <p class="group-card__path">src/content/posts/{group.primaryFolder}/</p>
                     </div>
                     <span class="group-card__count">{group.count} 篇</span>
                   </div>
@@ -557,6 +563,13 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
     height: 100%;
   }
 
+  .hero-note__cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
   .hero-note__body {
     display: flex;
     flex-direction: column;
@@ -704,7 +717,11 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
   }
 
   .home-block {
-    margin-top: clamp(56px, 7vw, 88px);
+    margin-top: clamp(48px, 6vw, 76px);
+  }
+
+  .home-block :global(.section-heading) {
+    margin-bottom: 20px;
   }
 
   .home-flow > .home-block:first-child {
@@ -714,7 +731,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
   .featured-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
-    gap: 24px;
+    gap: 18px;
     align-items: stretch;
   }
 
@@ -724,12 +741,11 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
 
   .featured-side {
     display: grid;
-    gap: 24px;
+    gap: 18px;
   }
 
   .latest-panel {
-    margin-top: 28px;
-    padding: 6px 30px;
+    padding: 8px 24px 10px;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     background: var(--bg-elevated);
@@ -739,8 +755,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
   .group-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
-    margin-top: 28px;
+    gap: 18px;
   }
 
   .group-card {
@@ -760,7 +775,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
 
   .group-card__cover {
     display: block;
-    aspect-ratio: 16 / 6.2;
+    aspect-ratio: 16 / 5.6;
     overflow: hidden;
   }
 
@@ -774,7 +789,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
   }
 
   .group-card__body {
-    padding: 20px 22px 22px;
+    padding: 16px 18px 18px;
   }
 
   .group-card__head {
@@ -786,8 +801,8 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
   .group-card__icon {
     display: grid;
     flex: none;
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
     place-items: center;
     border-radius: 12px;
     background: var(--tone-soft);
@@ -797,7 +812,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
   .group-card__head h3 {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: 1.26rem;
+    font-size: 1.14rem;
     letter-spacing: -0.01em;
     line-height: 1.3;
   }
@@ -830,17 +845,17 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
   }
 
   .group-card__desc {
-    margin: 14px 0 16px;
+    margin: 10px 0 12px;
     color: var(--text-secondary);
-    font-size: 0.88rem;
-    line-height: 1.75;
+    font-size: 0.84rem;
+    line-height: 1.7;
   }
 
   .group-card__latest {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding-top: 13px;
+    padding-top: 11px;
     border-top: 1px dashed var(--border-strong);
     font-size: 0.8rem;
     min-width: 0;
@@ -880,7 +895,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
 
   .taxonomy-panel :global(.section-heading),
   .archive-panel :global(.section-heading) {
-    margin-bottom: 24px;
+    margin-bottom: 18px;
   }
 
   .tag-cloud {
@@ -1227,7 +1242,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
     }
 
     .latest-panel {
-      padding: 2px 18px;
+      padding: 6px 14px 8px;
     }
 
     .group-grid {
@@ -1239,7 +1254,7 @@ const spotlightGroup = spotlight ? getGroupInfo(spotlight.group) : undefined;
     }
 
     .group-card__cover {
-      aspect-ratio: 16 / 6.4;
+      aspect-ratio: 16 / 6;
     }
 
     .archive-mini {

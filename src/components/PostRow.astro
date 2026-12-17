@@ -2,9 +2,9 @@
 import CoverArt from '@/components/CoverArt.astro';
 import Icon from '@/components/Icon.astro';
 import type { BlogPost } from '@/lib/posts';
-import { getGroupInfo, tagToSlug } from '@/lib/taxonomy';
+import { getFolderInfo, tagToSlug } from '@/lib/taxonomy';
 import { formatDate } from '@/lib/text';
-import { assetUrl, groupUrl, postUrl, tagUrl } from '@/lib/url';
+import { assetUrl, folderUrl, postUrl, tagUrl } from '@/lib/url';
 
 interface Props {
   post: BlogPost;
@@ -12,82 +12,121 @@ interface Props {
 }
 
 const { post, index = 1 } = Astro.props;
-const info = getGroupInfo(post.group);
+const info = getFolderInfo(post.folder);
 const href = postUrl(post.id);
-const cover = assetUrl(post.data.cover);
+const cover = assetUrl(post.data.cover) ?? post.thumbnail;
+const tags = post.data.tags.slice(0, 3);
+const extraTags = post.data.tags.length - tags.length;
 ---
 
 <article class="post-row" data-tone={info.tone} data-reveal>
   <div class="post-row__body">
+    <h3 class="post-row__title"><a href={href}>{post.data.title}</a></h3>
+
     <div class="post-row__meta">
-      <a class="post-row__group" href={groupUrl(post.group)}>
+      <a class="post-row__group" href={folderUrl(post.folder)} title={`查看「${info.name}」目录`}>
         <span></span>{info.name}
       </a>
-      <span class="post-row__dot"></span>
+      <span class="post-row__dot" aria-hidden="true"></span>
       <time datetime={post.data.pubDate.toISOString()}>{formatDate(post.data.pubDate, 'numeric')}</time>
-    </div>
-
-    <h3><a href={href}>{post.data.title}</a></h3>
-    <p>{post.excerpt}</p>
-
-    <div class="post-row__foot">
-      <div class="post-row__tags">
-        {post.data.tags.slice(0, 3).map((tag) => (
-          <a href={tagUrl(tagToSlug(tag))}>#{tag}</a>
-        ))}
-      </div>
-      <span class="post-row__time"><Icon name="clock" size={14} /> {post.readingTime} 分钟</span>
+      {tags.length > 0 && (
+        <span class="post-row__tags">
+          {tags.map((tag) => (
+            <a href={tagUrl(tagToSlug(tag))}>#{tag}</a>
+          ))}
+          {extraTags > 0 && <span class="post-row__more">+{extraTags}</span>}
+        </span>
+      )}
+      <span class="post-row__time"><Icon name="clock" size={13} /> {post.readingTime} 分钟</span>
     </div>
   </div>
 
   <a class="post-row__cover" href={href} tabindex="-1" aria-hidden="true">
-    {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <CoverArt group={post.group} variant="compact" index={index} />}
+    {cover ? (
+      <img src={cover} alt="" loading="lazy" decoding="async" />
+    ) : (
+      <CoverArt group={post.group} variant="compact" index={index} />
+    )}
   </a>
 </article>
 
 <style>
   .post-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 168px;
-    gap: 28px;
+    grid-template-columns: minmax(0, 1fr) 112px;
+    gap: 18px;
     align-items: center;
-    padding: 28px 4px;
-    border-bottom: 1px solid var(--border);
+    padding: 11px 4px;
+    border-bottom: 1px dashed var(--border);
+    transition: background 0.2s ease;
   }
 
-  .post-row:first-child {
-    padding-top: 4px;
+  .post-row:hover {
+    background: color-mix(in srgb, var(--bg-muted) 55%, transparent);
   }
 
   .post-row__body {
     min-width: 0;
   }
 
+  .post-row__title {
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--font-serif);
+    font-size: clamp(1rem, 1.6vw, 1.1rem);
+    font-weight: 700;
+    letter-spacing: -0.005em;
+    line-height: 1.45;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .post-row__title a {
+    color: var(--text);
+    text-decoration: none;
+    transition: color 0.2s ease;
+  }
+
+  .post-row__title a:hover {
+    color: var(--accent);
+  }
+
   .post-row__meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 11px;
+    gap: 4px 10px;
+    margin-top: 5px;
     color: var(--text-tertiary);
     font-family: var(--font-mono);
-    font-size: 0.72rem;
-    letter-spacing: 0.02em;
+    font-size: 0.7rem;
+    line-height: 1.5;
   }
 
   .post-row__group {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
+    max-width: 190px;
+    overflow: hidden;
     color: var(--tone-color, var(--accent));
     font-family: var(--font-sans);
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     font-weight: 600;
     text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .post-row__group:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   .post-row__group span {
-    width: 6px;
-    height: 6px;
+    flex: none;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: currentColor;
   }
@@ -100,53 +139,17 @@ const cover = assetUrl(post.data.cover);
     opacity: 0.7;
   }
 
-  .post-row h3 {
-    margin: 0;
-    font-family: var(--font-serif);
-    font-size: clamp(1.22rem, 2vw, 1.48rem);
-    font-weight: 700;
-    letter-spacing: -0.012em;
-    line-height: 1.4;
-  }
-
-  .post-row h3 a {
-    color: var(--text);
-    text-decoration: none;
-    transition: color 0.2s ease;
-  }
-
-  .post-row h3 a:hover {
-    color: var(--accent);
-  }
-
-  .post-row p {
-    display: -webkit-box;
-    margin: 10px 0 0;
-    overflow: hidden;
-    color: var(--text-secondary);
-    font-size: 0.93rem;
-    line-height: 1.75;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-  }
-
-  .post-row__foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-top: 16px;
-  }
-
   .post-row__tags {
-    display: flex;
+    display: inline-flex;
     flex-wrap: wrap;
-    gap: 6px 12px;
+    align-items: center;
+    gap: 2px 9px;
   }
 
   .post-row__tags a {
     color: var(--text-tertiary);
-    font-size: 0.78rem;
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
     text-decoration: none;
     transition: color 0.2s ease;
   }
@@ -155,30 +158,39 @@ const cover = assetUrl(post.data.cover);
     color: var(--accent);
   }
 
+  .post-row__more {
+    color: var(--text-tertiary);
+    font-family: var(--font-sans);
+    font-size: 0.68rem;
+  }
+
   .post-row__time {
     display: inline-flex;
     flex: none;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
+    margin-left: auto;
     color: var(--text-tertiary);
-    font-size: 0.78rem;
+    font-family: var(--font-sans);
+    font-size: 0.72rem;
+    white-space: nowrap;
   }
 
   .post-row__cover {
     display: block;
     overflow: hidden;
-    aspect-ratio: 4 / 3;
-    border-radius: var(--radius-md);
+    aspect-ratio: 16 / 10;
+    border-radius: 8px;
     color: inherit;
-    box-shadow: 0 10px 28px -20px rgba(20, 15, 10, 0.55);
-    transition: transform 0.4s var(--ease-out), box-shadow 0.4s var(--ease-out);
+    box-shadow: 0 8px 20px -16px rgba(20, 15, 10, 0.5);
+    transition: transform 0.35s var(--ease-out), box-shadow 0.35s var(--ease-out);
   }
 
   .post-row__cover :global(.cover-art),
   .post-row__cover img {
     width: 100%;
     height: 100%;
-    transition: transform 0.6s var(--ease-out);
+    transition: transform 0.5s var(--ease-out);
   }
 
   .post-row__cover img {
@@ -186,8 +198,8 @@ const cover = assetUrl(post.data.cover);
   }
 
   .post-row:hover .post-row__cover {
-    box-shadow: 0 16px 34px -20px rgba(20, 15, 10, 0.65);
-    transform: translateY(-3px) rotate(-1deg);
+    box-shadow: 0 12px 26px -16px rgba(20, 15, 10, 0.6);
+    transform: translateY(-2px);
   }
 
   .post-row:hover .post-row__cover :global(.cover-art),
@@ -195,19 +207,19 @@ const cover = assetUrl(post.data.cover);
     transform: scale(1.05);
   }
 
-  @media (max-width: 680px) {
+  @media (max-width: 640px) {
     .post-row {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       gap: 0;
-      padding: 24px 0;
+      padding: 11px 2px;
     }
 
     .post-row__cover {
       display: none;
     }
 
-    .post-row p {
-      -webkit-line-clamp: 2;
+    .post-row__group {
+      max-width: 150px;
     }
   }
 </style>
